@@ -47,6 +47,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import com.aura.music.announcements.AnnouncementCard
+import com.aura.music.announcements.AnnouncementViewModel
+import com.aura.music.announcements.NoticeReply
+import com.aura.music.announcements.DAY
 import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraEmptyState
 import com.aura.music.ui.components.AuraToast
@@ -88,6 +97,26 @@ fun HomeScreen(
     val savedUrls by viewModel.savedUrls.collectAsStateWithLifecycle()
     val queuedDownloads by viewModel.queuedDownloadUrls.collectAsStateWithLifecycle()
     val toast = collectToast(viewModel.messages)
+    val notices: AnnouncementViewModel = hiltViewModel()
+    val cards by notices.cards.collectAsStateWithLifecycle()
+    val replies by notices.replies.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, gate.allowed) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                notices.load(gate.allowed)
+                delay(DAY)
+            }
+        }
+    }
+    val sent by notices.sent.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(sent) {
+        if (sent) {
+            Toast.makeText(context, "Response sent. Thank you!", Toast.LENGTH_SHORT).show()
+            notices.acknowledgeSent()
+        }
+    }
 
     val dynamicEmpty = state.trending.isEmpty() && state.forYou.isEmpty()
 
@@ -136,6 +165,16 @@ fun HomeScreen(
                 item(key = "header") {
                     HomeHeader(onOpenSettings = onOpenSettings)
                     Spacer(modifier = Modifier.height(AuraSpacing.Sm))
+                }
+
+                itemsIndexed(cards, key = { _, card -> "notice-${card.id}" }) { _, card ->
+                    AnnouncementCard(
+                        card = card,
+                        reply = replies[card.id] ?: NoticeReply(),
+                        onDismiss = { notices.dismiss(card.id) },
+                        onEdit = { field, values -> notices.edit(card.id, field, values) },
+                        onSubmit = { notices.submit(card) }
+                    )
                 }
 
                 if (recent.isNotEmpty()) {

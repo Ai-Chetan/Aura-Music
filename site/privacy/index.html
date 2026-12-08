@@ -87,8 +87,8 @@
 
   <main class="wrap">
     <p class="crumbs"><a href="../">Home</a> · Privacy</p>
-    <h1>No cloud. No account. Nothing to leak.</h1>
-    <p class="lede">Aura has nowhere to send your listening — there is no server on the other end. Your files, tags, history and recommendations never leave the device they were made on.</p>
+    <h1>Your listening history stays on your device.</h1>
+    <p class="lede">You don’t need an Aura account. Your vault and recommendations are stored locally. You choose whether to share a backup, follow a developer link, or answer a question.</p>
 
     <h2>What stays on your phone</h2>
     <ul>
@@ -101,7 +101,7 @@
     <h2>What the app accesses, and why</h2>
     <table>
       <tr><th>Access</th><th>Why</th></tr>
-      <tr><td>Internet</td><td>Song lookups, audio downloads, artwork. Nothing else.</td></tr>
+      <tr><td>Internet</td><td>Music, artwork, app updates, developer notices and any answers you choose to send.</td></tr>
       <tr><td>Foreground media playback</td><td>Background audio with notification + lock-screen controls.</td></tr>
       <tr><td>Notifications (Android 13+)</td><td>Playback controls only. Asked at runtime; declinable.</td></tr>
     </table>
@@ -109,6 +109,8 @@
 
     <h2>What leaves your phone</h2>
     <p>Aura requests music metadata, audio and artwork. Update-enabled builds also check GitHub for new releases and can download an update on Wi-Fi. These requests do not send your library or listening history; GitHub sees ordinary connection information such as your IP address. Turn off automatic checks in Settings → About. Backups leave the phone when you share or move the export. Uninstalling removes the on-device library.</p>
+
+    <p>Home can fetch a small public notice feed from Aura’s Vercel site once a day. Dismissing a card stays on your device. When you tap <strong>Send response</strong>, Formspree receives the notice ID and the answers you entered for delivery to the developer. Aura does not attach your library, listening history or a device identifier. As with other HTTPS services, the host can see your IP address. Following a link opens the displayed external site.</p>
 
     <h2>Open source verification</h2>
     <p>Aura is MIT-licensed and open source, developed by <a href="https://github.com/Ai-Chetan" target="_blank" rel="noopener noreferrer">Ai-Chetan</a> for the open-source community. You can <a href="https://github.com/Ai-Chetan/Aura-Music" target="_blank" rel="noopener noreferrer">read the source</a>, build it yourself, and confirm there is nothing to phone home to. Contributors are welcome — see the <a href="https://github.com/Ai-Chetan/Aura-Music/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">contributing guide</a>. Questions? Open an <a href="https://github.com/Ai-Chetan/Aura-Music/issues" target="_blank" rel="noopener noreferrer">issue on GitHub</a>.</p>

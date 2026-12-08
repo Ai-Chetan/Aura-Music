@@ -15,7 +15,7 @@ Thanks for stopping by. Issues and pull requests are welcome.
 Aura is a **personal-use** music vault. Aura owns no songs — all rights stay with their respective artists, labels, and rights holders. PRs adding any of the following will be declined:
 
 - Sharing, uploading, or bulk-export/redistribution of downloaded audio
-- Analytics, ads, telemetry, or extra network calls beyond extraction/metadata/artwork
+- Analytics, ads, telemetry or unrelated network calls. Supported non-media requests include update checks, the public developer-card feed and answers users explicitly submit.
 - DRM circumvention or support for paid/protected sources
 
 ## Code guidelines

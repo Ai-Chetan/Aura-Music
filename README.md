@@ -96,6 +96,8 @@ app/src/main/java/com/aura/music/
 
 ## Docs
 
+- [`docs/announcements.md`](docs/announcements.md) — publish a developer card, link, poll or form on Home by editing the website feed.
+
 - [`docs/overview.md`](docs/overview.md) — what Aura is, goals, constraints
 - [`docs/architecture.md`](docs/architecture.md) — tech stack, extraction pipeline, package layout
 - [`docs/data-model.md`](docs/data-model.md) — Room schema, repository + playback contracts, backup format
