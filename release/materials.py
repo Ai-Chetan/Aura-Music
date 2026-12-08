@@ -65,7 +65,7 @@ def bundle(cache, aar_dir, output, version):
         # Never enumerate the operator workspace or archive a Gradle home.
         includes = ['app', 'gradle', 'gradle.properties', 'gradlew', 'gradlew.bat', 'settings.gradle.kts',
                     'build.gradle.kts', 'LICENSE', 'README.md', 'release', '.github', '.gitattributes']
-        git('archive', '-o', str(temp / 'project.zip'), '--format=zip', rev, '--', *includes)
+        git('archive', '-o', str(temp / 'project.zip'), '--format=zip', rev, '--', *includes, ':(exclude)release/gitiles/**')
         with ZipFile(temp / 'project.zip') as project, ZipFile(temp / 'bundle.zip', 'w') as result:
             for info in project.infolist():
                 result.writestr(info, project.read(info))
@@ -73,7 +73,10 @@ def bundle(cache, aar_dir, output, version):
             add_resources(result, aar_dir)
             with (ROOT / 'release/sources.tsv').open(encoding='utf-8') as manifest:
                 for row in csv.DictReader(manifest, delimiter='\t'):
-                    path = cache / row['file']
+                    # Gitiles can regenerate tar streams for the same commit. Keep the
+                    # reviewed archives for those inputs rather than weakening their pins.
+                    bundled = ROOT / 'release/gitiles' / row['file']
+                    path = bundled if bundled.is_file() else cache / row['file']
                     if not path.is_file():
                         with urlopen(row['url'], timeout=180) as src, (temp / 'download').open('wb') as dest:
                             shutil.copyfileobj(src, dest)

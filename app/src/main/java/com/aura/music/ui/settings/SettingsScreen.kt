@@ -48,6 +48,9 @@ import com.aura.music.ui.tour.tourAnchor
  */
 @Composable
 fun SettingsScreen(
+    autoUpdates: Boolean,
+    setAutoUpdates: (Boolean) -> Unit,
+    checkForUpdates: () -> Unit,
     onBack: () -> Unit = {},
     onBackupClick: () -> Unit = {},
     onGuideClick: () -> Unit = {},
@@ -197,6 +200,14 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         SettingsRow("Open-source notices", "Licenses, attributions and source code") { showNotices = true }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Automatic updates", style = MaterialTheme.typography.bodyMedium)
+                                Text("Check GitHub daily when Aura opens. Download updates on Wi-Fi.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = autoUpdates, onCheckedChange = setAutoUpdates)
+                        }
+                        SettingsRow("Check for updates", "Look for a stable Aura release now", checkForUpdates)
                     }
                 }
                 Spacer(modifier = Modifier.height(AuraSpacing.Xxl))

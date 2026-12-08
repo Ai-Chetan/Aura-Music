@@ -14,8 +14,8 @@ android {
         applicationId = "com.aura.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2 // v1.0.1's public APK has versionCode 1.
-        versionName = providers.gradleProperty("auraReleaseVersionName").getOrElse("1.0-dev")
+        versionCode = 3 // Updater bootstrap; v1.0.2 used 2.
+        versionName = providers.gradleProperty("auraReleaseVersionName").getOrElse("1.0.3-dev")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

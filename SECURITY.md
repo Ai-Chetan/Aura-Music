@@ -11,8 +11,6 @@ You can expect an initial response within a few days.
 
 ## Scope notes
 
-- Aura is a local-only app with no accounts, servers, or analytics. Its only
-  network activity is YouTube stream extraction plus audio/thumbnail download
-  over HTTPS.
+- Aura has no accounts, backend or analytics. Besides media and artwork, update-enabled builds contact the official GitHub release endpoint. Before offering an APK to Android, Aura verifies the asset digest, package name, release version, increasing version code and signing certificate against the installed app. Automatic checks can be disabled under Settings → About.
 - Downloaded audio files and the Room database live in app-specific storage;
   the JSON backup contains source URLs and tags only (no file paths).

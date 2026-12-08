@@ -23,6 +23,8 @@ Substitute the version name in `BUILD-REVISION.txt` if different. Use Python 3.1
 
 ## Recreate the bundle (distributor)
 
+For the seven Gitiles tar archives, `release/gitiles/` in Git holds the reviewed bytes matching `sources.tsv`: the server can regenerate different archive bytes for an unchanged revision. Each is checked against its original digest and included once under `third-party-sources/` in the ZIP.
+
 From the clean, exact Git commit, prepare a working directory **outside the source tree** and set `OUT` to its absolute path. The first command copies the verified AARs there. The second uses a local source cache, downloading and verifying missing source inputs. A changed download or release binary fails verification and needs a new review. Retain the reviewed source inputs; upstream archives are not guaranteed to remain available or to be recompressed identically.
 
 ```sh

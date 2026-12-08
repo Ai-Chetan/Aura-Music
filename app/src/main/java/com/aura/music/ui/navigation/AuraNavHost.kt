@@ -82,6 +82,9 @@ object Routes {
 
 @Composable
 fun AuraNavHost(
+    autoUpdates: Boolean,
+    setAutoUpdates: (Boolean) -> Unit,
+    checkForUpdates: () -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     playerViewModel: NowPlayingViewModel = hiltViewModel(),
@@ -294,6 +297,9 @@ fun AuraNavHost(
 
                         composable(Routes.SETTINGS) {
                             SettingsScreen(
+                                autoUpdates = autoUpdates,
+                                setAutoUpdates = setAutoUpdates,
+                                checkForUpdates = checkForUpdates,
                                 onBack = { navController.popBackStack() },
                                 onBackupClick = { navController.navigate(Routes.BACKUP) },
                                 onGuideClick = { tour.start(tourSteps, tourNavigator) }

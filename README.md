@@ -107,6 +107,11 @@ app/src/main/java/com/aura/music/
 - `INTERNET` — extraction, downloads, artwork
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` — background playback
 - `POST_NOTIFICATIONS` — playback notification (asked at runtime on Android 13+)
+- `REQUEST_INSTALL_PACKAGES` — hand a verified Aura update to Android's installer after the user taps Install.
+
+### Updates for GitHub installs
+
+Builds with the updater check the official public GitHub release on app open, at most once a day. On Wi-Fi Aura prepares an available update; elsewhere it asks before downloading. Android handles installation and may ask you to allow installs from Aura. Use Settings → About to turn off automatic checks or check immediately. Older builds need one manual in-place update to get this feature; do not uninstall. Maintainers: keep the `Aura.Music-vX.Y.Z.apk` asset naming, increase both the release tag and Android version code, and use the existing signing key.
 
 ## Roadmap
 

@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -28,12 +29,16 @@ import com.aura.music.data.DefaultTagSeeder
 import com.aura.music.ui.components.AuraSplash
 import com.aura.music.ui.navigation.AuraNavHost
 import com.aura.music.ui.theme.AuraTheme
+import com.aura.music.update.UpdateViewModel
+import com.aura.music.update.UpdateUi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val updates: UpdateViewModel by viewModels()
 
     @Inject
     lateinit var defaultTagSeeder: DefaultTagSeeder
@@ -72,7 +77,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                     var showSplash by rememberSaveable { mutableStateOf(true) }
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AuraNavHost()
+                        val autoUpdates by updates.automatic.collectAsStateWithLifecycle()
+                        AuraNavHost(autoUpdates = autoUpdates, setAutoUpdates = updates::setAutomatic,
+                            checkForUpdates = { updates.check(manual = true) })
+                        if (!showSplash) UpdateUi(updates)
                         // All motion lives inside AuraSplash (appear → hold → expand);
                         // the shell just drops the already-invisible layer.
                         AnimatedVisibility(
