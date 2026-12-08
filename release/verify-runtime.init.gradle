@@ -1,0 +1,29 @@
+// Check the actual resolved binaries, independently of Gradle cache paths and filenames.
+gradle.afterProject { project ->
+    if (project.path != ':app') return
+    project.tasks.register('verifyNoticeInputs') {
+        doLast {
+            def expected = project.rootProject.file('release/runtime.tsv').readLines('UTF-8').drop(1)
+                .collect { it.split('\t').take(2).join('\t') }.toSet()
+            def actual = project.configurations.releaseRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.collect { artifact ->
+                def digest = java.security.MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes)
+                "${artifact.moduleVersion.id}\t${digest.encodeHex()}".toString()
+            }.toSet()
+            if (expected != actual) throw new GradleException("Release inputs changed. Missing: ${expected - actual}; new: ${actual - expected}")
+            println "Verified ${actual.size()} release runtime artifacts"
+            // Source classifiers often omit Android XML, artwork, assets and consumer rules.
+            // Supply the exact AARs so the bundle tool can include those original inputs too.
+            if (project.hasProperty('noticeAarDir')) {
+                def dir = new File(project.property('noticeAarDir').toString())
+                dir.mkdirs()
+                project.configurations.releaseRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.each { artifact ->
+                    if (artifact.file.name.endsWith('.aar')) {
+                        def name = artifact.moduleVersion.id.toString().replace(':', '_') + '.aar'
+                        java.nio.file.Files.copy(artifact.file.toPath(), new File(dir, name).toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    }
+                }
+            }
+        }
+    }
+}

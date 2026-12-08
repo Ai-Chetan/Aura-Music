@@ -43,7 +43,9 @@ jobs:
       - name: Test and assemble the unsigned candidate
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PauraReleaseVersionName="${RELEASE_TAG#v}"
+          ./gradlew -I release/verify-runtime.init.gradle :app:verifyNoticeInputs :app:testDebugUnitTest :app:assembleRelease -PnoticeAarDir="$RUNNER_TEMP/notice-aars" -PauraReleaseVersionName="${RELEASE_TAG#v}"
+          python3 release/materials.py verify-apk app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 release/materials.py bundle --aar-dir "$RUNNER_TEMP/notice-aars" --cache "$RUNNER_TEMP/notice-sources" --output Aura-source.zip --version-name "${RELEASE_TAG#v}"
 
       - name: Sign and verify the final APK
         env:
@@ -70,5 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="Aura.Music-${RELEASE_TAG}.apk"
-          sha256sum "$apk" >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$RELEASE_TAG" "$apk" --verify-tag --draft --generate-notes --title "$RELEASE_TAG"
+          python3 release/materials.py verify-apk "$apk"
+          sha256sum "$apk" Aura-source.zip > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$RELEASE_TAG" "$apk" Aura-source.zip SHA256SUMS --verify-tag --draft --generate-notes --title "$RELEASE_TAG"

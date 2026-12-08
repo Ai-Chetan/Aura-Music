@@ -2,7 +2,7 @@
 
 **Website:** https://listen-aura.vercel.app/ · **Download:** [GitHub Releases](https://github.com/Ai-Chetan/Aura-Music/releases)
 
-> **Open source (MIT) — contributors welcome.** Aura is built in the open: no hidden servers, no closed SDKs.
+> **Open source — contributors welcome.** Aura is built in the open: no hidden servers, no closed SDKs.
 > Browse the [source](https://github.com/Ai-Chetan/Aura-Music), [report an issue](https://github.com/Ai-Chetan/Aura-Music/issues),
 > or open a PR — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Newcomers welcome.
 
@@ -114,7 +114,7 @@ Next up: playback speed, sleep timer, crossfade, smart tag-playlists, most-playe
 
 ## Contributing
 
-Aura is open source under MIT and **contributors are welcome** — code, docs, design, and bug reports all count.
+Aura's own code is MIT-licensed and **contributors are welcome** — code, docs, design, and bug reports all count.
 
 - Good first steps: [open an issue](https://github.com/Ai-Chetan/Aura-Music/issues), improve docs in `docs/`, polish UI tokens in `ui/theme/`, or fix a small bug.
 - One focused change per PR, with what you tested (device/API level helps).
@@ -122,7 +122,7 @@ Aura is open source under MIT and **contributors are welcome** — code, docs, d
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). Note that third-party dependencies carry their own licenses (in particular, NewPipeExtractor is GPL-3.0).
+[`LICENSE`](LICENSE) covers Aura-authored code. The APK also contains third-party works, including GPL-3.0-or-later NewPipeExtractor. Open **Settings → About → Open-source notices** for their terms, attributions and source-access instructions. The matching `Aura-source.zip` includes the [unsigned build instructions](release/BUILD.md).
 
 ## Author
 

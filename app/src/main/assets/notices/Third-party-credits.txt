@@ -1,0 +1,110 @@
+Additional copyright notices from the distributed libraries
+
+Copyright (C) 2005 The Guava Authors
+Copyright (C) 2006 The Guava Authors
+Copyright (C) 2007 The Dagger Authors.
+Copyright (C) 2007 The Guava Authors
+Copyright (C) 2008 The Guava Authors
+Copyright (C) 2009 The Android Open Source Project
+Copyright (C) 2009 The Guava Authors
+Copyright (C) 2009 The JSR-330 Expert Group
+Copyright (C) 2010 The Android Open Source Project
+Copyright (C) 2010 The Guava Authors
+Copyright (C) 2011 The Android Open Source Project
+Copyright (C) 2011 The Guava Authors
+Copyright (C) 2011 The Guava Authors.
+Copyright (C) 2012 Square, Inc.
+Copyright (C) 2012 The Android Open Source Project
+Copyright (C) 2012 The Dagger Authors.
+Copyright (C) 2012 The Guava Authors
+Copyright (C) 2013 Square, Inc.
+Copyright (C) 2013 The Android Open Source Project
+Copyright (C) 2013 The Guava Authors
+Copyright (C) 2014 Square, Inc.
+Copyright (C) 2014 The Android Open Source Project
+Copyright (C) 2014 The Dagger Authors.
+Copyright (C) 2014 The Guava Authors
+Copyright (C) 2015 Square, Inc.
+Copyright (C) 2015 The Android Open Source Project
+Copyright (C) 2015 The Dagger Authors.
+Copyright (C) 2015 The Guava Authors
+Copyright (C) 2016 Square, Inc.
+Copyright (C) 2016 The Android Open Source Project
+Copyright (C) 2016 The Dagger Authors.
+Copyright (C) 2016 The Guava Authors
+Copyright (C) 2017 Square, Inc.
+Copyright (C) 2017 The Android Open Source Project
+Copyright (C) 2017 The Dagger Authors.
+Copyright (C) 2017 The Guava Authors
+Copyright (C) 2018 Square, Inc.
+Copyright (C) 2018 The Android Open Source Project
+Copyright (C) 2018 The Guava Authors
+Copyright (C) 20188 The Android Open Source Project
+Copyright (C) 2019 Square, Inc.
+Copyright (C) 2019 The Android Open Source Project
+Copyright (C) 2019 The Dagger Authors.
+Copyright (C) 2019 The Guava Authors
+Copyright (C) 2020 Square, Inc.
+Copyright (C) 2020 Square, Inc. and others.
+Copyright (C) 2020 The Android Open Source Project
+Copyright (C) 2020 The Dagger Authors.
+Copyright (C) 2020 The Guava Authors
+Copyright (C) 2021 Square, Inc.
+Copyright (C) 2021 The Android Open Source Project
+Copyright (C) 2021 The Dagger Authors.
+Copyright (C) 2021 The Guava Authors
+Copyright (C) 2022 The Android Open Source Project
+Copyright (C) 2022 The Dagger Authors.
+Copyright (C) 2023 Square, Inc.
+Copyright (C) 2023 The Android Open Source Project
+Copyright (C) 2023 The Dagger Authors.
+Copyright (C) 2023 The Guava Authors
+Copyright (C) 2024 Square, Inc.
+Copyright (C) 2024 The Android Open Source Project
+Copyright (C) 2024 The Dagger Authors.
+Copyright (C) 2024 The Guava Authors
+Copyright (c) 2005 Brian Goetz
+Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos
+Copyright 2000-2020 JetBrains s.r.o.
+Copyright 2000-2021 JetBrains s.r.o.
+Copyright 2007 Google Inc.
+Copyright 2008 Google Inc.  All rights reserved.
+Copyright 2010-2015 JetBrains s.r.o.
+Copyright 2010-2016 JetBrains s.r.o.
+Copyright 2010-2017 JetBrains s.r.o.
+Copyright 2010-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license
+Copyright 2010-2018 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2019 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2020 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2021 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2022 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2023 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2024 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+Copyright 2011 Google Inc. All Rights Reserved.
+Copyright 2011 The Guava Authors
+Copyright 2013 Twitter, Inc.
+Copyright 2014 Square Inc.
+Copyright 2014, The Android Open Source Project
+Copyright 2015 The Android Open Source Project
+Copyright 2016 The Android Open Source Project
+Copyright 2016-2019 JetBrains s.r.o.
+Copyright 2016-2020 JetBrains s.r.o.
+Copyright 2017 The Android Open Source Project
+Copyright 2017-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+Copyright 2017-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+Copyright 2017-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+Copyright 2017-2022 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+Copyright 2017-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+Copyright 2018 The Android Open Source Project
+Copyright 2018-2020 The JSpecify Authors.
+Copyright 2019 The Android Open Source Project
+Copyright 2019 The Guava Authors
+Copyright 2020 The Android Open Source Project
+Copyright 2021 The Android Open Source Project
+Copyright 2022 The Android Open Source Project
+Copyright 2022 The JSpecify Authors.
+Copyright 2023 The Android Open Source Project
+Copyright 2024 The Android Open Source Project
+Copyright 2025 The Android Open Source Project
+Copyright 2026 Google Inc.  All rights reserved.

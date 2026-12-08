@@ -1,0 +1,17 @@
+Aura — licenses, attributions and source
+
+Aura-authored code is under the MIT license (Aura-MIT). Dependencies retain their own terms. Read the documents on this screen offline or extract assets/notices/ from the APK. Components lists the resolved runtime versions and their project-level licenses. Additional terms for individual files apply.
+
+Source access: obtain the matching Aura-source.zip from the distributor alongside the APK. For Aura's GitHub releases, use the source asset on the same release at https://github.com/Ai-Chetan/Aura-Music/releases. For a local review build, use the source ZIP delivered with the APK. The bundle identifies the exact Aura commit, includes build instructions and third-party source inputs, and records their hashes. The automatically generated GitHub repository ZIP alone does not include these inputs.
+
+NewPipeExtractor (NewPipe contributors, including Christian Schabesberger) is GPL version 3 or later. See NewPipe-LICENSE. The TeamNewPipe fork of nanojson includes changes to parsing and JSON accessors; see nanojson-header and Apache-2.0.
+
+Rhino and rhino-engine (Mozilla and contributors): see Rhino-LICENSE and Rhino-NOTICE, including the V8 authors and Raffaello Giulietti notices. The bundled Public Suffix List used by OkHttp also carries Mozilla Public License 2.0 terms; see Public-Suffix-List-NOTICE. The list source and generator are in the OkHttp source tree in the bundle.
+
+jsoup: Jonathan Hedley and contributors; MIT. Protocol Buffers: Google Inc. and contributors; BSD 3-Clause. See jsoup-LICENSE and protobuf-LICENSE.
+
+AndroidX, Compose and Media3: The Android Open Source Project and contributors. Roboto Medium Numbers in Media3 UI: Copyright 2011 Google Inc. All Rights Reserved. AndroidX emoji2 includes relocated Google FlatBuffers code; graphics-path and DataStore include native AndroidX code. See the Apache-2.0 and AndroidX-LICENSE texts and additional third-party notices.
+
+The native library sources include Android Open Source Project math headers and use the Android NDK toolchain. The libcxx, libcxxabi, compiler-rt and libunwind license documents include the LLVM runtime exceptions and third-party credits.
+
+Dagger, Hilt, Guava, Accompanist, javax.inject and JSpecify contributors; Eclipse Jakarta Dependency Injection; Kotlin and kotlinx libraries (JetBrains and contributors); Coil contributors; OkHttp and Okio (Square and contributors): see Apache-2.0 and Jakarta-NOTICE. The jsr305 concurrent annotations have separate Brian Goetz / JCIP attribution under Creative Commons Attribution 2.5 (jsr305-JCIP-headers and CC-BY-2.5). Refer to the individual source headers for copyright ownership.

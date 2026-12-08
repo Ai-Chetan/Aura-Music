@@ -23,6 +23,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,11 @@ fun SettingsScreen(
 ) {
     val gate by viewModel.gateState.collectAsStateWithLifecycle()
     val useMobileData by viewModel.useMobileData.collectAsStateWithLifecycle()
+    var showNotices by rememberSaveable { mutableStateOf(false) }
+    if (showNotices) {
+        NoticesScreen(onBack = { showNotices = false })
+        return
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientBackground()
@@ -188,6 +196,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        SettingsRow("Open-source notices", "Licenses, attributions and source code") { showNotices = true }
                     }
                 }
                 Spacer(modifier = Modifier.height(AuraSpacing.Xxl))

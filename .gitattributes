@@ -3,3 +3,6 @@
 gradlew text eol=lf
 *.bat text eol=crlf
 *.sh text eol=lf
+
+# Preserve the upstream notice texts (including their original whitespace).
+app/src/main/assets/notices/*.txt text eol=lf
