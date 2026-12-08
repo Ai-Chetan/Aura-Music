@@ -24,6 +24,16 @@ import javax.inject.Singleton
  */
 private val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
+        // Copy only duplicate groups. Keep the same MIN(id) row and file path as before.
+        db.execSQL("""
+            INSERT OR IGNORE INTO song_tag_cross_ref(songId, tagId)
+            SELECT keep.id, link.tagId
+            FROM (SELECT sourceUrl, MIN(id) AS id FROM songs GROUP BY sourceUrl HAVING COUNT(*) > 1) AS keep
+            JOIN songs AS duplicate ON duplicate.sourceUrl = keep.sourceUrl AND duplicate.id != keep.id
+            JOIN song_tag_cross_ref AS link ON link.songId = duplicate.id
+        """.trimIndent())
+        // Room can enable FK enforcement after upgrade; don't depend on ON DELETE CASCADE here.
+        db.execSQL("DELETE FROM song_tag_cross_ref WHERE songId NOT IN (SELECT MIN(id) FROM songs GROUP BY sourceUrl)")
         db.execSQL(
             "DELETE FROM songs WHERE id NOT IN " +
                 "(SELECT MIN(id) FROM songs GROUP BY sourceUrl)"
@@ -182,11 +192,13 @@ object DatabaseModule {
     @Singleton
     fun provideAppDatabase(
         @ApplicationContext context: Context
-    ): AppDatabase {
+    ): AppDatabase = openDatabase(context, AppDatabase.DATABASE_NAME)
+
+    internal fun openDatabase(context: Context, name: String): AppDatabase {
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
-            AppDatabase.DATABASE_NAME
+            name
         )
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
