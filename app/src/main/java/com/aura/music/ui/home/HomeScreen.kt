@@ -149,25 +149,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(AuraSpacing.Xs))
                     }
                     item(key = "continue-rail") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = AuraSpacing.Md),
-                            horizontalArrangement = Arrangement.spacedBy(AuraSpacing.Sm)
-                        ) {
-                            itemsIndexed(
-                                items = recent,
-                                key = { _, item -> "continue-${item.id}" },
-                                contentType = { _, _ -> "rail" }
-                            ) { _, item ->
-                                RailCard(
-                                    title = item.title,
-                                    subtitle = item.artist ?: "Unknown",
-                                    thumbnailUrl = item.art,
-                                    onClick = {
-                                        viewModel.playContinue(item, onPlayStarted)
-                                    }
-                                )
-                            }
-                        }
+                        ContinueRail(recent) { viewModel.playContinue(it, onPlayStarted) }
                     }
                     item(key = "continue-gap") {
                         Spacer(modifier = Modifier.height(AuraSpacing.Md))
@@ -382,6 +364,19 @@ private fun HitMenu(
                     onPlayNext()
                 }
             )
+        }
+    }
+}
+
+@Composable
+internal fun ContinueRail(recent: List<ContinueItem>, onSelect: (ContinueItem) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = AuraSpacing.Md),
+        horizontalArrangement = Arrangement.spacedBy(AuraSpacing.Sm)
+    ) {
+        itemsIndexed(recent, key = { _, item -> item.cardKey }, contentType = { _, _ -> "rail" }) { _, item ->
+            RailCard(title = item.title, subtitle = item.artist ?: "Unknown", thumbnailUrl = item.art,
+                onClick = { onSelect(item) })
         }
     }
 }

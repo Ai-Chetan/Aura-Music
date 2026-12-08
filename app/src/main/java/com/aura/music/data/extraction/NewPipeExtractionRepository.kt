@@ -1,6 +1,9 @@
 package com.aura.music.data.extraction
 
 import android.util.Log
+import com.aura.music.data.network.DynamicHttp
+import com.aura.music.data.network.NetworkGate
+import com.aura.music.domain.repository.ExtractionPurpose
 import com.aura.music.domain.repository.ExtractedPlaylist
 import com.aura.music.domain.repository.ExtractedStreamInfo
 import com.aura.music.domain.repository.ExtractionRepository
@@ -19,20 +22,23 @@ import javax.inject.Singleton
 
 @Singleton
 class NewPipeExtractionRepository @Inject constructor(
-    private val okHttpClient: OkHttpClient,
+    okHttpClient: OkHttpClient,
+    @DynamicHttp dynamicClient: OkHttpClient,
+    gate: NetworkGate,
     private val ytGate: YtGate
 ) : ExtractionRepository {
+    private val downloader = OkHttpDownloader(dynamicClient, okHttpClient, gate)
 
     init {
         try {
             // Initialize NewPipe with OkHttp-based downloader
-            NewPipe.init(OkHttpDownloader(okHttpClient))
+            NewPipe.init(downloader)
         } catch (e: Exception) {
             Log.w("NewPipeRepo", "NewPipe initialization failed: ${e.message}")
         }
     }
 
-    override suspend fun resolveStreamInfo(url: String): ExtractedStreamInfo =
+    override suspend fun resolveStreamInfo(url: String, purpose: ExtractionPurpose): ExtractedStreamInfo =
         withContext(Dispatchers.IO) {
             val canonical = YoutubeUrls.canonicalUrl(url)
             require(YoutubeUrls.isYouTubeUrl(canonical)) {
@@ -44,7 +50,7 @@ class NewPipeExtractionRepository @Inject constructor(
             try {
                 ytGate.withPermit {
                     withTimeout(RESOLVE_TIMEOUT_MS) {
-                        ytRetry { resolveOnce(canonical) }
+                        ytRetry { downloader.extract(purpose) { resolveOnce(canonical) } }
                     }
                 }
             } catch (e: Exception) {
@@ -64,7 +70,7 @@ class NewPipeExtractionRepository @Inject constructor(
             }
         }
 
-    override suspend fun resolvePlaylist(url: String): ExtractedPlaylist =
+    override suspend fun resolvePlaylist(url: String, purpose: ExtractionPurpose): ExtractedPlaylist =
         withContext(Dispatchers.IO) {
             val canonical = YoutubeUrls.canonicalPlaylistUrl(url)
             require(YoutubeUrls.isPlaylistUrl(canonical)) {
@@ -75,7 +81,7 @@ class NewPipeExtractionRepository @Inject constructor(
             try {
                 return@withContext ytGate.withPermit {
                     withTimeout(RESOLVE_TIMEOUT_MS) {
-                        ytRetry { resolvePlaylistOnce(canonical) }
+                        ytRetry { downloader.extract(purpose) { resolvePlaylistOnce(canonical) } }
                     }
                 }
             } catch (e: Exception) {
@@ -105,7 +111,7 @@ class NewPipeExtractionRepository @Inject constructor(
                             e !is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException &&
                                 isTransientYtError(e)
                         }
-                    ) { searchOnce(trimmed, maxResults) }
+                    ) { downloader.extract { searchOnce(trimmed, maxResults) } }
                 }
             } catch (e: org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException) {
                 emptyList()
@@ -128,7 +134,7 @@ class NewPipeExtractionRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 ytGate.withPermit {
-                    ytRetry(maxAttempts = 2) { trendingOnce(maxResults) }
+                    ytRetry(maxAttempts = 2) { downloader.extract { trendingOnce(maxResults) } }
                 }
             } catch (e: Exception) {
                 Log.w("NewPipeRepo", "trending music failed, falling back to search: ${e.message}")
@@ -151,7 +157,7 @@ class NewPipeExtractionRepository @Inject constructor(
             }
             try {
                 ytGate.withPermit {
-                    ytRetry(maxAttempts = 2) { relatedOnce(canonical, maxResults) }
+                    ytRetry(maxAttempts = 2) { downloader.extract { relatedOnce(canonical, maxResults) } }
                 }
             } catch (e: Exception) {
                 Log.w("NewPipeRepo", "related failed for $canonical: ${e.message}")

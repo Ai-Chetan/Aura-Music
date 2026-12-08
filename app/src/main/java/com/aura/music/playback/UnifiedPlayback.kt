@@ -24,7 +24,7 @@ class UnifiedPlayback @Inject constructor(
     private val savedTrackRepository: SavedTrackRepository
 ) {
     /** True when playback can start without passing the network gate. */
-    fun startsOffline(item: UnifiedTrack): Boolean = item.isOffline
+    fun canStartWithoutExtraction(item: UnifiedTrack): Boolean = item.isOffline || transients.hasResolvedUrl(item.url)
 
     /**
      * Plays [list][index] with the whole list as the up-next session.

@@ -170,7 +170,6 @@ class UpNextManager @Inject constructor(
     private fun maybeExtend(state: PlaybackUiState) {
         if (fillJob?.isActive == true) return
         if (System.currentTimeMillis() < fillBlockedUntil) return
-        if (!gate.isAllowedNow()) return
         val queue = state.queue
         if (queue.isEmpty()) return
         val index = state.currentIndexInQueue
@@ -197,12 +196,12 @@ class UpNextManager @Inject constructor(
                 // Spice-up pre-queues engine picks, but only once every
                 // remaining origin item is already in the queue — playlist
                 // order always wins over injected picks.
-                spiceUp.value && upcoming < SPICE_AHEAD && originAllQueued(queue) ->
+                gate.isAllowedNow() && spiceUp.value && upcoming < SPICE_AHEAD && originAllQueued(queue) ->
                     fillJob = scope.launch { appendRadio(queue, g, announce = false) }
             }
             // Radio session, or a raw vault queue: infinite recommendations.
             SessionKind.RADIO, SessionKind.NONE ->
-                if (!radioExhausted && state.repeatMode == RepeatMode.OFF &&
+                if (gate.isAllowedNow() && !radioExhausted && state.repeatMode == RepeatMode.OFF &&
                     (upcoming <= 0 || (spiceUp.value && upcoming < SPICE_AHEAD))
                 ) {
                     fillJob = scope.launch {
@@ -244,8 +243,11 @@ class UpNextManager @Inject constructor(
     ) {
         try {
             val queuedUrls = queue.map { it.sourceUrl }.toSet()
-            val next = origin.firstOrNull { it.url !in queuedUrls }
+            val online = gate.isAllowedNow()
+            val next = origin.firstOrNull { it.url !in queuedUrls &&
+                (online || it.isOffline || streamResolver.isCached(it.url)) }
                 ?: run {
+                    if (!online) { blockFillsFor(NOTHING_TO_APPEND_MS); return }
                     // Playlist dead end → radio recommendations take over.
                     appendRadio(queue, g, announce = true)
                     return
@@ -272,7 +274,7 @@ class UpNextManager @Inject constructor(
         g: Int,
         announce: Boolean
     ) {
-        if (radioExhausted) return
+        if (radioExhausted || !gate.isAllowedNow()) return
         val currentUrl = controller.playbackState.value.currentSong?.sourceUrl.orEmpty()
         val exclude = queue.map { it.sourceUrl }.toSet() + radioPlayed
         val picks = try {

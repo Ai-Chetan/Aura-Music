@@ -1,5 +1,7 @@
 package com.aura.music.data.extraction
 
+import com.aura.music.data.network.NetworkGate
+import com.aura.music.domain.repository.ExtractionPurpose
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -9,8 +11,22 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
 
 class OkHttpDownloader(
-    private val client: OkHttpClient
+    private val dynamic: OkHttpClient,
+    private val explicit: OkHttpClient,
+    private val gate: NetworkGate
 ) : Downloader() {
+    // NewPipe has one process-wide Downloader. Scope the exception to this synchronous
+    // extraction only; concurrent jobs/unknown NewPipe threads always default to dynamic.
+    private val purpose = ThreadLocal<ExtractionPurpose>()
+
+    fun <T> extract(forPurpose: ExtractionPurpose = ExtractionPurpose.DYNAMIC, block: () -> T): T {
+        if (forPurpose == ExtractionPurpose.DYNAMIC) gate.requireDynamicData()
+        val previous = purpose.get()
+        purpose.set(forPurpose)
+        return try { block() } finally {
+            if (previous == null) purpose.remove() else purpose.set(previous)
+        }
+    }
 
     override fun execute(request: Request): Response {
         val httpMethod = request.httpMethod()
@@ -41,6 +57,7 @@ class OkHttpDownloader(
         }
 
         val response = try {
+            val client = if (purpose.get() == ExtractionPurpose.USER_DOWNLOAD) explicit else dynamic
             client.newCall(requestBuilder.build()).execute()
         } catch (e: IOException) {
             throw IOException("Failed to execute request: ${e.message}", e)

@@ -116,7 +116,7 @@ class SearchViewModel @Inject constructor(
      */
     fun playNow(track: YouTubeTrack, onPlaying: () -> Unit) {
         if (_uiState.value.resolvingUrl != null) return
-        if (!gate.runIfAllowed(action = { resolveAndPlay(track, onPlaying) })) {
+        if (!gate.runIfAllowed(transients.hasResolvedUrl(track.url)) { resolveAndPlay(track, onPlaying) }) {
             viewModelScope.launch {
                 _messages.emit(gate.snapshot().reason?.message() ?: "Couldn't stream.")
             }

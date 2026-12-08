@@ -21,5 +21,8 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Test release guards with synthetic inputs
+        run: python3 -B -m unittest discover -s .github/scripts -v
+
+      - name: Test and assemble debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace

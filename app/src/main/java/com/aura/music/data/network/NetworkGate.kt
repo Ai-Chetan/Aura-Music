@@ -30,7 +30,8 @@ data class GateSnapshot(
     val online: Boolean,
     val onWifi: Boolean,
     val allowed: Boolean,
-    val reason: BlockReason?
+    val reason: BlockReason?,
+    val onMobile: Boolean = false
 )
 
 /**
@@ -44,18 +45,13 @@ data class GateSnapshot(
  * - Everything else (Wi-Fi, unrestricted mobile) → allowed, full UX.
  */
 @Singleton
-class NetworkGate @Inject constructor(
-    monitor: ConnectivityMonitor,
-    prefs: DataUsagePreferences
-) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    val state: StateFlow<GateSnapshot> = combine(
-        monitor.status,
-        prefs.useMobileData
-    ) { status, useMobileData ->
-        evaluate(status, useMobileData)
-    }.stateIn(scope, SharingStarted.Eagerly, GateSnapshot(false, false, false, BlockReason.OFFLINE))
+class NetworkGate internal constructor(val state: StateFlow<GateSnapshot>) {
+    @Inject constructor(monitor: ConnectivityMonitor, prefs: DataUsagePreferences) : this(
+        combine(monitor.status, prefs.useMobileData, ::evaluate).stateIn(
+            CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly,
+            GateSnapshot(false, false, false, BlockReason.OFFLINE)
+        )
+    )
 
     /** Synchronous snapshot for interceptors / prefetch (no side effects). */
     fun snapshot(): GateSnapshot = state.value
@@ -63,12 +59,16 @@ class NetworkGate @Inject constructor(
     /** True right now. Used by prefetch + image loading. */
     fun isAllowedNow(): Boolean = state.value.allowed
 
+    fun requireDynamicData() {
+        if (!isAllowedNow()) throw DynamicDataBlocked()
+    }
+
     /**
      * Runs [action] immediately when allowed. Returns true if it ran, false
      * when the gate held it back (caller toasts [BlockReason.message]).
      */
-    fun runIfAllowed(action: () -> Unit): Boolean {
-        if (state.value.allowed) {
+    fun runIfAllowed(hasCachedInput: Boolean = false, action: () -> Unit): Boolean {
+        if (state.value.allowed || hasCachedInput) {
             action()
             return true
         }
@@ -82,12 +82,12 @@ class NetworkGate @Inject constructor(
                     GateSnapshot(false, false, false, BlockReason.OFFLINE)
                 is NetStatus.Mobile ->
                     if (useMobileData) {
-                        GateSnapshot(true, false, true, null)
+                        GateSnapshot(true, false, true, null, onMobile = true)
                     } else {
-                        GateSnapshot(true, false, false, BlockReason.MOBILE_SAVER)
+                        GateSnapshot(true, false, false, BlockReason.MOBILE_SAVER, onMobile = true)
                     }
-                is NetStatus.Wifi, is NetStatus.Other ->
-                    GateSnapshot(true, true, true, null)
+                is NetStatus.Wifi -> GateSnapshot(true, true, true, null)
+                is NetStatus.Other -> GateSnapshot(true, false, true, null)
             }
         }
     }

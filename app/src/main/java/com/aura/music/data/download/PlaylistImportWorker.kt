@@ -15,6 +15,7 @@ import androidx.work.workDataOf
 import com.aura.music.R
 import com.aura.music.data.db.SongDao
 import com.aura.music.domain.repository.ExtractionRepository
+import com.aura.music.domain.repository.ExtractionPurpose
 import com.aura.music.domain.repository.TagRepository
 import com.aura.music.util.YoutubeUrls
 import dagger.assisted.Assisted
@@ -59,7 +60,7 @@ class PlaylistImportWorker @AssistedInject constructor(
 
         val playlist = try {
             reportProgress(title = "", done = 0, total = 0, current = "Reading playlist…")
-            extractionRepository.resolvePlaylist(canonical)
+            extractionRepository.resolvePlaylist(canonical, ExtractionPurpose.USER_DOWNLOAD)
         } catch (e: Exception) {
             return@withContext Result.failure(
                 workDataOf(O_ERROR to friendlyDownloadError(e as? Exception ?: RuntimeException(e)))

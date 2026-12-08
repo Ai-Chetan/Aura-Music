@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.aura.music.data.network.DynamicHttp
+import okhttp3.OkHttpClient
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -47,13 +49,11 @@ object PlaybackCacheModule {
     @Singleton
     fun provideCacheDataSourceFactory(
         cache: SimpleCache,
+        @DynamicHttp client: OkHttpClient,
         @ApplicationContext context: Context
     ): CacheDataSource.Factory {
-        val httpUpstream = DefaultHttpDataSource.Factory()
+        val httpUpstream = OkHttpDataSource.Factory(client)
             .setUserAgent(CHROME_MOBILE_UA)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000)
-            .setAllowCrossProtocolRedirects(true)
         // DefaultDataSource routes file:// (downloaded vault songs) to
         // FileDataSource and http(s) to the HTTP factory; an HTTP-only
         // upstream makes every local file fail with "Source error".

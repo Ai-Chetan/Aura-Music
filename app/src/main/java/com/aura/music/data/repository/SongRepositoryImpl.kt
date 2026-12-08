@@ -387,36 +387,14 @@ class SongRepositoryImpl @Inject constructor(
         onlySongIds: Set<Long>?
     ): Result<String> {
         return try {
-            val all = songDao.getAllSongsWithTags().first()
-            val normalized = excludeTagNames.map { it.trim().lowercase() }.toSet()
-            val kept: List<SongWithTags>
-            val savedKept: List<com.aura.music.data.db.SavedTrackWithTags>
-            val playlistsKept: List<com.aura.music.domain.repository.PlaylistExportEntry>
-            if (onlySongIds != null) {
-                // Selective export: exactly what the user picked. Playlists are
-                // skipped — their members would be missing from the file.
-                kept = all.filter { it.song.id in onlySongIds }
-                savedKept = emptyList()
-                playlistsKept = emptyList()
-            } else {
-                kept = if (normalized.isEmpty()) all else all.filter { item ->
-                    item.tags.none { tag -> tag.name.lowercase() in normalized }
-                }
-                val savedAll = savedTrackDao.observeAllWithTags().first()
-                savedKept = if (normalized.isEmpty()) savedAll else savedAll.filter { item ->
-                    item.tags.none { tag -> tag.name.lowercase() in normalized }
-                }
-                playlistsKept = playlistRepository.snapshotForExport()
-            }
-            // All tag definitions ride along (colors included) so an import
-            // on a fresh device restores the palette, not just used names.
-            val tagDefinitions = tagDao.getAllTags().first()
             Result.success(
                 LibraryBackup.exportJson(
-                    songs = kept,
-                    saved = savedKept,
-                    tagDefinitions = tagDefinitions,
-                    playlists = playlistsKept
+                    songs = songDao.getAllSongsWithTags().first(),
+                    saved = if (onlySongIds == null) savedTrackDao.observeAllWithTags().first() else emptyList(),
+                    tagDefinitions = tagDao.getAllTags().first(),
+                    playlists = if (onlySongIds == null) playlistRepository.snapshotForExport() else emptyList(),
+                    excludeTagNames = excludeTagNames,
+                    onlySongIds = onlySongIds
                 )
             )
         } catch (e: Exception) {

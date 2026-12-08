@@ -44,14 +44,14 @@ data class HomeUiState(
  * resumes the list it belongs to (its playlist), then radio continues.
  */
 sealed interface ContinueItem {
-    val id: Long
+    val cardKey: String
     val title: String
     val artist: String?
     val art: String?
     val lastPlayedAt: Long?
 
     data class Vault(val song: SongEntity) : ContinueItem {
-        override val id get() = song.id
+        override val cardKey get() = "continue-vault-${song.id}"
         override val title get() = song.title
         override val artist get() = song.artist
         override val art get() = song.thumbnailPath
@@ -59,7 +59,7 @@ sealed interface ContinueItem {
     }
 
     data class Saved(val track: SavedTrackEntity) : ContinueItem {
-        override val id get() = track.id
+        override val cardKey get() = "continue-saved-${track.id}"
         override val title get() = track.title
         override val artist get() = track.artist
         override val art get() = track.thumbnailUrl
@@ -179,7 +179,7 @@ class HomeViewModel @Inject constructor(
     /** Saved bookmark from the continue rail: stream it, then its Saved list, then radio. */
     private fun playSavedStream(track: SavedTrackEntity, onPlaying: () -> Unit) {
         if (_resolvingUrl.value != null) return
-        if (!gate.runIfAllowed(action = { resolveSavedAndPlay(track, onPlaying) })) {
+        if (!gate.runIfAllowed(transients.hasResolvedUrl(track.url)) { resolveSavedAndPlay(track, onPlaying) }) {
             viewModelScope.launch {
                 _messages.emit(gate.snapshot().reason?.message() ?: "Couldn't stream.")
             }
@@ -252,7 +252,7 @@ class HomeViewModel @Inject constructor(
 
     /** Queue a top-hits row behind the current song (gated resolve). */
     fun queueTrack(track: YouTubeTrack) {
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = transients.hasResolvedUrl(track.url), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.addToQueueEnd(transients.fromTrack(track))
@@ -270,7 +270,7 @@ class HomeViewModel @Inject constructor(
 
     /** Slot a top-hits row to play immediately after the current song. */
     fun playNextTrack(track: YouTubeTrack) {
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = transients.hasResolvedUrl(track.url), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.playNext(transients.fromTrack(track))
@@ -293,7 +293,7 @@ class HomeViewModel @Inject constructor(
      */
     fun playStream(track: YouTubeTrack, onPlaying: () -> Unit) {
         if (_resolvingUrl.value != null) return
-        if (!gate.runIfAllowed(action = { resolveAndPlay(track, onPlaying) })) {
+        if (!gate.runIfAllowed(transients.hasResolvedUrl(track.url)) { resolveAndPlay(track, onPlaying) }) {
             viewModelScope.launch {
                 _messages.emit(gate.snapshot().reason?.message() ?: "Couldn't stream.")
             }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.aura.music.data.db.SongDao
 import com.aura.music.data.db.SongEntity
 import com.aura.music.domain.repository.ExtractionRepository
+import com.aura.music.domain.repository.ExtractionPurpose
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -66,7 +67,7 @@ class SongFileDownloader @Inject constructor(
         var destinationFile: File? = null
         var partFile: File? = null
         try {
-            val streamInfo = extractionRepository.resolveStreamInfo(canonicalUrl)
+            val streamInfo = extractionRepository.resolveStreamInfo(canonicalUrl, ExtractionPurpose.USER_DOWNLOAD)
             onEvent(Event.Resolved(streamInfo.title))
 
             val songsDir = File(context.getExternalFilesDir(null), "songs")

@@ -45,10 +45,12 @@ data class YouTubeTrack(
     val thumbnailUrl: String?
 )
 
-interface ExtractionRepository {
-    suspend fun resolveStreamInfo(url: String): ExtractedStreamInfo
+enum class ExtractionPurpose { DYNAMIC, USER_DOWNLOAD }
 
-    suspend fun resolvePlaylist(url: String): ExtractedPlaylist
+interface ExtractionRepository {
+    suspend fun resolveStreamInfo(url: String, purpose: ExtractionPurpose = ExtractionPurpose.DYNAMIC): ExtractedStreamInfo
+
+    suspend fun resolvePlaylist(url: String, purpose: ExtractionPurpose = ExtractionPurpose.DYNAMIC): ExtractedPlaylist
 
     /** YouTube Music song search, best matches first (capped). */
     suspend fun searchMusic(query: String, maxResults: Int = 25): List<YouTubeTrack>

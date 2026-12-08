@@ -1,6 +1,9 @@
 package com.aura.music.di
 
 import com.aura.music.data.extraction.NewPipeExtractionRepository
+import com.aura.music.data.network.DynamicHttp
+import com.aura.music.data.network.NetworkGate
+import com.aura.music.data.network.withDynamicPolicy
 import com.aura.music.domain.repository.ExtractionRepository
 import dagger.Binds
 import dagger.Module
@@ -14,6 +17,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+
+    @Provides
+    @Singleton
+    @DynamicHttp
+    fun dynamicClient(client: OkHttpClient, gate: NetworkGate): OkHttpClient = client.withDynamicPolicy(gate)
 
     @Provides
     @Singleton

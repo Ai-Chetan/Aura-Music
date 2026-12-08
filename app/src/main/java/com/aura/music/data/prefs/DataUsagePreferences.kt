@@ -19,7 +19,7 @@ private val Context.dataUsageDataStore: DataStore<Preferences> by preferencesDat
 /**
  * One data rule for the whole app: everything is on by default, on any
  * connection. The only option is opting *out* of mobile-data consumption —
- * then only the downloaded vault is available on metered connections.
+ * then dynamic HTTP is blocked on cellular connections. User-started downloads are exempt.
  */
 @Singleton
 class DataUsagePreferences @Inject constructor(

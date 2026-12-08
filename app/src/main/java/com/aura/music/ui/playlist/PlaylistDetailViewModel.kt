@@ -251,7 +251,7 @@ class PlaylistDetailViewModel @Inject constructor(
     fun playFiltered(index: Int, onPlaying: () -> Unit = {}) {
         val tracks = uiState.value.tracks
         val item = tracks.getOrNull(index) ?: return
-        if (unifiedPlayback.startsOffline(item)) {
+        if (unifiedPlayback.canStartWithoutExtraction(item)) {
             startQueue(tracks, index, onPlaying)
             return
         }
@@ -281,7 +281,7 @@ class PlaylistDetailViewModel @Inject constructor(
     fun shuffleFiltered(onPlaying: () -> Unit = {}) {
         val shuffled = uiState.value.tracks.shuffled()
         if (shuffled.isEmpty()) return
-        if (unifiedPlayback.startsOffline(shuffled.first())) {
+        if (unifiedPlayback.canStartWithoutExtraction(shuffled.first())) {
             startQueue(shuffled, 0, onPlaying)
             return
         }
@@ -299,7 +299,7 @@ class PlaylistDetailViewModel @Inject constructor(
             viewModelScope.launch { _messages.emit("Will play next: ${track.title}") }
             return
         }
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = unifiedPlayback.canStartWithoutExtraction(track), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.playNext(
@@ -324,7 +324,7 @@ class PlaylistDetailViewModel @Inject constructor(
             viewModelScope.launch { _messages.emit("Added to queue: ${track.title}") }
             return
         }
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = unifiedPlayback.canStartWithoutExtraction(track), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.addToQueueEnd(

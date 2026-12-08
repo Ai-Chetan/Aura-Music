@@ -6,6 +6,7 @@ import com.aura.music.domain.repository.ExtractionRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,6 +42,7 @@ class StreamResolver @Inject constructor(
     suspend fun resolveFresh(url: String): ExtractedStreamInfo =
         withContext(Dispatchers.IO) {
             cache.get(url)?.let { return@withContext it }
+            gate.requireDynamicData()
             val info = extractionRepository.resolveStreamInfo(url)
             cache.put(url, info)
             info
@@ -49,20 +51,19 @@ class StreamResolver @Inject constructor(
     fun isCached(url: String): Boolean = cache.containsFresh(url)
 
     /** Fire-and-forget warm-up; skipped silently when the gate is closed. */
-    fun prefetch(urls: List<String>) {
+    fun prefetch(urls: List<String>): Job? {
         // Never spend data the user didn't approve: prefetch is invisible,
         // so it only runs when dynamic content is already allowed.
-        if (!gate.isAllowedNow()) return
+        if (!gate.isAllowedNow()) return null
         val fresh = urls.filter { it.isNotBlank() && !cache.containsFresh(it) }
             .distinct().take(MAX_PREFETCH)
-        if (fresh.isEmpty()) return
-        scope.launch {
+        if (fresh.isEmpty()) return null
+        return scope.launch {
             fresh.map { url ->
                 async {
                     prefetchPermits.acquire()
                     try {
-                        val info = extractionRepository.resolveStreamInfo(url)
-                        cache.put(url, info)
+                        resolveFresh(url) // recheck the cache and gate after waiting for a permit
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {

@@ -433,7 +433,7 @@ class LibraryViewModel @Inject constructor(
      */
     fun playUnified(tracks: List<UnifiedTrack>, index: Int, onPlaying: () -> Unit = {}) {
         val item = tracks.getOrNull(index) ?: return
-        if (unifiedPlayback.startsOffline(item)) {
+        if (unifiedPlayback.canStartWithoutExtraction(item)) {
             startUnifiedQueue(tracks, index, onPlaying)
             return
         }
@@ -478,7 +478,7 @@ class LibraryViewModel @Inject constructor(
             viewModelScope.launch { _messages.emit("Will play next: ${item.title}") }
             return
         }
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = unifiedPlayback.canStartWithoutExtraction(item), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.playNext(unifiedPlayback.transientFor(item) ?: return@launch)
@@ -502,7 +502,7 @@ class LibraryViewModel @Inject constructor(
             viewModelScope.launch { _messages.emit("Added to queue: ${item.title}") }
             return
         }
-        if (!gate.runIfAllowed(action = {
+        if (!gate.runIfAllowed(hasCachedInput = unifiedPlayback.canStartWithoutExtraction(item), action = {
                 viewModelScope.launch {
                     try {
                         playbackController.addToQueueEnd(

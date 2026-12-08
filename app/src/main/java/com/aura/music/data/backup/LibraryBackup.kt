@@ -73,21 +73,51 @@ object LibraryBackup {
         saved: List<SavedTrackWithTags> = emptyList(),
         tagDefinitions: List<TagEntity> = emptyList(),
         playlists: List<PlaylistExportEntry> = emptyList(),
-        exportedAt: Long = System.currentTimeMillis()
+        exportedAt: Long = System.currentTimeMillis(),
+        excludeTagNames: Set<String> = emptySet(),
+        onlySongIds: Set<Long>? = null
     ): String {
+        val excluded = excludeTagNames.map { it.trim().lowercase() }.toSet()
+        val scoped = onlySongIds != null || excluded.isNotEmpty()
+        val keptSongs = when {
+            onlySongIds != null -> songs.filter { it.song.id in onlySongIds }
+            scoped -> songs.filter { row -> row.tags.none { it.name.lowercase() in excluded } }
+            else -> songs
+        }
+        val keptSaved = when {
+            onlySongIds != null -> emptyList()
+            scoped -> saved.filter { row -> row.tags.none { it.name.lowercase() in excluded } }
+            else -> saved
+        }
+        val keptDefinitions = if (scoped) {
+            val used = (keptSongs.asSequence().flatMap { it.tags } + keptSaved.asSequence().flatMap { it.tags })
+                .map { it.id }.toSet()
+            tagDefinitions.filter { it.id in used }
+        } else tagDefinitions
+        val keptPlaylists = when {
+            onlySongIds != null -> emptyList()
+            !scoped -> playlists
+            else -> {
+                val songUrls = keptSongs.mapTo(hashSetOf()) { it.song.sourceUrl }
+                val savedUrls = keptSaved.mapTo(hashSetOf()) { it.track.url }
+                playlists.map { it.copy(songUrls = it.songUrls.filter(songUrls::contains),
+                    savedUrls = it.savedUrls.filter(savedUrls::contains)) }
+                    .filter { it.songUrls.isNotEmpty() || it.savedUrls.isNotEmpty() }
+            }
+        }
         val root = JSONObject()
         root.put("app", "aura")
         root.put("version", BACKUP_VERSION)
         root.put("exportedAt", exportedAt)
 
         val songsJson = JSONArray()
-        songs.forEach { item ->
+        keptSongs.forEach { item ->
             songsJson.put(songObject(item))
         }
         root.put("songs", songsJson)
 
         val savedJson = JSONArray()
-        saved.forEach { item ->
+        keptSaved.forEach { item ->
             val t = item.track
             val obj = JSONObject()
             obj.put("title", t.title)
@@ -104,7 +134,7 @@ object LibraryBackup {
         root.put("savedTracks", savedJson)
 
         val tagsJson = JSONArray()
-        tagDefinitions.forEach { tag ->
+        keptDefinitions.forEach { tag ->
             val obj = JSONObject()
             obj.put("name", tag.name)
             if (tag.colorHex.isNullOrBlank()) obj.put("colorHex", JSONObject.NULL)
@@ -114,7 +144,7 @@ object LibraryBackup {
         root.put("tags", tagsJson)
 
         val playlistsJson = JSONArray()
-        playlists.forEach { playlist ->
+        keptPlaylists.forEach { playlist ->
             val obj = JSONObject()
             obj.put("name", playlist.name)
             obj.put("songUrls", JSONArray(playlist.songUrls))

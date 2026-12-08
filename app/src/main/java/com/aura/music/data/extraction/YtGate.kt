@@ -1,6 +1,7 @@
 package com.aura.music.data.extraction
 
 import kotlinx.coroutines.CancellationException
+import com.aura.music.data.network.DynamicDataBlocked
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import javax.inject.Inject
@@ -38,6 +39,7 @@ private val TRANSIENT_HTTP_CODES = listOf("403", "429", "500", "502", "503", "50
  * errors (bad input must fail fast, never retry).
  */
 fun isTransientYtError(e: Throwable): Boolean {
+    if (e is DynamicDataBlocked) return false
     if (e is IllegalArgumentException) return false
     if (e is java.io.IOException) return true
     var cause: Throwable? = e

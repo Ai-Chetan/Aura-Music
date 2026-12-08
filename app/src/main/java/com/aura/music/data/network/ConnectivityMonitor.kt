@@ -16,7 +16,7 @@ sealed interface NetStatus {
     data object Offline : NetStatus
     data object Wifi : NetStatus
     data object Mobile : NetStatus
-    /** Other transports (ethernet, VPN without underlying info, …) — treated as unmetered. */
+    /** Other transports (ethernet, VPN without underlying info, …); metering is not the rule. */
     data object Other : NetStatus
 }
 

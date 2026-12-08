@@ -124,8 +124,8 @@ fun BackupScreen(
     } else {
         songs.count { item -> item.tags.none { it.name.lowercase() in excluded } }
     }
-    val canExport = songs.isNotEmpty() &&
-        (!state.selectiveExport || state.selectedSongIds.isNotEmpty())
+    val canExport = if (state.selectiveExport) state.selectedSongIds.isNotEmpty()
+        else songs.isNotEmpty() || savedTracks.isNotEmpty() || playlists.isNotEmpty() || tags.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientBackground()
@@ -280,6 +280,9 @@ fun BackupScreen(
                     Text(
                         text = if (state.selectiveExport) {
                             "$exportableCount selected"
+                        } else if (excluded.isNotEmpty()) {
+                            "$exportableCount downloads included. Downloads and Saved are filtered separately: " +
+                                "a link stays in the backup if either copy is included."
                         } else {
                             listOfNotNull(
                                 "$exportableCount songs",

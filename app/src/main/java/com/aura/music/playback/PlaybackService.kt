@@ -10,6 +10,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -124,7 +126,12 @@ class PlaybackService : MediaSessionService() {
         } catch (_: Exception) {
         }
 
-        mediaSession = MediaSession.Builder(this, player).build()
+        // Notification/lock-screen artwork has a separate loader from Compose/Coil.
+        // Use the same cache/local-file routing and guarded HTTP misses as playback.
+        val artwork = DataSourceBitmapLoader(DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get(), cacheDataSourceFactory)
+        mediaSession = MediaSession.Builder(this, player)
+            .setBitmapLoader(CacheBitmapLoader(artwork))
+            .build()
 
         // Customize the system playback notification (also drives lock-screen panel).
         val notificationProvider = DefaultMediaNotificationProvider(this)

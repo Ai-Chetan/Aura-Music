@@ -23,6 +23,9 @@ class TransientTrackFactory @Inject constructor(
      */
     fun freshId(): Long = idCounter.decrementAndGet()
 
+    /** A warm stream URL can try the byte cache even with dynamic data disabled. */
+    fun hasResolvedUrl(url: String): Boolean = resolver.isCached(url)
+
     suspend fun fromTrack(track: YouTubeTrack): SongEntity {
         val info = resolver.resolveFresh(track.url)
         return SongEntity(

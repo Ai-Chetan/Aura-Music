@@ -39,7 +39,7 @@ import com.aura.music.ui.tour.tourAnchor
 
 /**
  * The app's only data preference: everything is fully on by default, on any
- * connection. Turning mobile data off limits metered connections to the
+ * connection. Turning mobile data off limits cellular connections to the
  * downloaded vault — Discover, search, streaming and online artwork pause
  * until Wi-Fi (or the switch) returns.
  */
@@ -78,6 +78,7 @@ fun SettingsScreen(
                     ConnectionStatusRow(
                         online = gate.online,
                         onWifi = gate.onWifi,
+                        onMobile = gate.onMobile,
                         blockedReason = gate.reason
                     )
                 }
@@ -108,7 +109,7 @@ fun SettingsScreen(
                                 text = if (useMobileData) {
                                     "Everything works everywhere — Discover, search and streaming."
                                 } else {
-                                    "Off: on mobile data only your downloads play."
+                                    "Off: streaming, online artwork and discovery won’t use mobile data."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -232,6 +233,7 @@ private fun SettingsRow(
 private fun ConnectionStatusRow(
     online: Boolean,
     onWifi: Boolean,
+    onMobile: Boolean,
     blockedReason: BlockReason?
 ) {
     Row(
@@ -255,7 +257,8 @@ private fun ConnectionStatusRow(
                 text = when {
                     !online -> "Offline"
                     onWifi -> "Online — Wi-Fi"
-                    else -> "Online — mobile data"
+                    onMobile -> "Online — mobile data"
+                    else -> "Online — other connection"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface

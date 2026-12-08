@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import com.aura.music.data.backup.ShareFiles
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -205,9 +205,7 @@ class BackupViewModel @Inject constructor(
                 .onSuccess { json ->
                     val staged = withContext(Dispatchers.IO) {
                         runCatching {
-                            val dir = File(appContext.cacheDir, "backup").apply { mkdirs() }
-                            val file = File(dir, "aura-library-${LocalDate.now()}.json")
-                            file.writeText(json, Charsets.UTF_8)
+                            val file = ShareFiles.stage(appContext.cacheDir, json)
                             FileProvider.getUriForFile(
                                 appContext,
                                 "${appContext.packageName}.fileprovider",
