@@ -11,7 +11,7 @@ chmod +x gradlew
 python3 release/materials.py verify-apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-Substitute the version name in `BUILD-REVISION.txt` if different. Use Python 3.11+ for `release/materials.py`. The APK is built from Aura source against the published dependencies, with the bytes of **all 134 resolved runtime artifacts** checked against `runtime.tsv`. The command doesn't compile each third-party library. The unsigned APK is for inspection; Android normally requires signing for installation. A production update must preserve the installed application's signing identity.
+Substitute the version name in `BUILD-REVISION.txt` if different. Use Python 3.11+ for `release/materials.py`. The APK is built from Aura source against the published dependencies, with the bytes of **all 130 resolved runtime artifacts** checked against `runtime.tsv`. The command doesn't compile each third-party library. The unsigned APK is for inspection; Android normally requires signing for installation. A production update must preserve the installed application's signing identity.
 
 ## What comes with the source
 

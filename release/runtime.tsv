@@ -16,7 +16,6 @@ androidx.compose.foundation:foundation-android:1.7.6	5ccb96bab040a70f7fdd577faaa
 androidx.compose.foundation:foundation-layout-android:1.7.6	296e14e2b37f7ba09e4185637f71409199bced21d5a070fe26f6dc6b26d588b6	aar	androidx.compose.foundation-foundation-layout-android-1.7.6-sources.jar
 androidx.compose.material3:material3-android:1.3.1	752473d4ea271f822858c313ec0d857ab05249021906f3005b30f2b1fcd0dcc0	aar	androidx.compose.material3-material3-android-1.3.1-sources.jar
 androidx.compose.material:material-icons-core-android:1.7.6	48d182051236b1dfec829b33bf4d3fd06d03c2876d532208e3f7490159d65c46	aar	androidx.compose.material-material-icons-core-android-1.7.6-sources.jar
-androidx.compose.material:material-icons-extended-android:1.7.6	07e97e52f35d789ef475d9c687e5ca46cc54f9a0d4af8e1dca92ac25fb21450c	aar	androidx.compose.material-material-icons-extended-android-1.7.6-sources.jar
 androidx.compose.material:material-ripple-android:1.7.6	4f4b176d09191141e43023c85bb9f5a7de8f519efdd90c3d0a7dc953b3b2a8da	aar	androidx.compose.material-material-ripple-android-1.7.6-sources.jar
 androidx.compose.runtime:runtime-android:1.8.2	3db5d4ffb54df029e71fb22d260d03a7793dd0b7b38194bf99289a1289a2d851	aar	androidx.compose.runtime-runtime-android-1.8.2-sources.jar
 androidx.compose.runtime:runtime-saveable-android:1.8.2	45189b6b3e3c4fff7d6a8200de278cde73d508d712e6f9f3fa896126c5cab5f8	aar	androidx.compose.runtime-runtime-saveable-android-1.8.2-sources.jar
@@ -24,7 +23,6 @@ androidx.compose.ui:ui-android:1.8.2	7b2e0aff2b575004536e9c7634b51868545d4873e46
 androidx.compose.ui:ui-geometry-android:1.8.2	89f007fce695ec260dea4ab7e3fbb8216a49523203459e2bc51e8933be51da0e	aar	androidx.compose.ui-ui-geometry-android-1.8.2-sources.jar
 androidx.compose.ui:ui-graphics-android:1.8.2	dfe879e55ac0ad953593ace30f8960d0dfca5324f0ed607adb95fca6bb4b911d	aar	androidx.compose.ui-ui-graphics-android-1.8.2-sources.jar
 androidx.compose.ui:ui-text-android:1.8.2	911c40b7cc1cfb96b050dc59a9c5ab62f72570f4ad9062675e22d4df62642da9	aar	androidx.compose.ui-ui-text-android-1.8.2-sources.jar
-androidx.compose.ui:ui-tooling-preview-android:1.8.2	72a1229beb45cc7d43e4a0929b47ee2d0657a636d49987c346153edeb9d8c5c2	aar	androidx.compose.ui-ui-tooling-preview-android-1.8.2-sources.jar
 androidx.compose.ui:ui-unit-android:1.8.2	4b6f792fce8003607b12db5c3fb969087fd4114b675991d3fb2b05e42cbb5ddd	aar	androidx.compose.ui-ui-unit-android-1.8.2-sources.jar
 androidx.compose.ui:ui-util-android:1.8.2	f00e8f04e3b486b9722c04324c2541938162af5ffed67f2d15b472cfed596c9f	aar	androidx.compose.ui-ui-util-android-1.8.2-sources.jar
 androidx.concurrent:concurrent-futures-ktx:1.1.0	1968bf52039e38636aa6f114cd17d7256919d1e8997417716fef9d1da1f24d85	jar	androidx.concurrent-concurrent-futures-ktx-1.1.0-sources.jar
@@ -75,13 +73,11 @@ androidx.media3:media3-decoder:1.5.1	6cd78cad4c1ef8aa16876fcd923eefc3894b5389607
 androidx.media3:media3-exoplayer:1.5.1	11bb9687acd2c0bdd0a99a32006c8ac632ac138ffd996ae7293f375514721b51	aar	media-76088cd6af7f.tar.gz
 androidx.media3:media3-extractor:1.5.1	f2a146209e040409ed2cea3daa74932011c3b4ac451427f1738569821b21d084	aar	media-76088cd6af7f.tar.gz
 androidx.media3:media3-session:1.5.1	c6c51e3f1fe833585df6c9a02629f0ed88ad74ed3f0b3c678e83d20f6a4fdb3a	aar	media-76088cd6af7f.tar.gz
-androidx.media3:media3-ui:1.5.1	01caff80faaf5cbc4304d70f971a41004865228b0e31188a34b9bd219bb1cdd8	aar	media-76088cd6af7f.tar.gz
 androidx.media:media:1.7.0	81a199ee87c6d3d59fb35f7dbec71b3f1d507128611099b6ac3a4b1c5a0bf1f9	aar	androidx.media-media-1.7.0-sources.jar
 androidx.navigation:navigation-common-android:2.9.0	5daf55e20705a0471e76da128870c331351c5a123ccef4a4b2477eb92d37d97b	aar	androidx.navigation-navigation-common-android-2.9.0-sources.jar
 androidx.navigation:navigation-compose-android:2.9.0	5784dc909239f99882f11eba653f23f48629e2120828cc9b46ae8926bbb22251	aar	androidx.navigation-navigation-compose-android-2.9.0-sources.jar
 androidx.navigation:navigation-runtime-android:2.9.0	f76f04b84fc89b740013ba81cb0c1de914053dd55cf2d8f0c669c4d6f2b8ebe0	aar	androidx.navigation-navigation-runtime-android-2.9.0-sources.jar
-androidx.profileinstaller:profileinstaller:1.4.0	d502141fcce902430f62b674c32aecd0f75262e7ee2cd15c74adb617cd13130a	aar	androidx.profileinstaller-profileinstaller-1.4.0-sources.jar
-androidx.recyclerview:recyclerview:1.3.0	d65928a00f63589a49e21925412e0f48852f89254b07b03c030d560f91effc88	aar	androidx.recyclerview-recyclerview-1.3.0-sources.jar
+androidx.profileinstaller:profileinstaller:1.4.1	b519f9317ded1e2c1c2993038c0692e30da326ca99097d9331ff2d3a5861a428	aar	androidx.profileinstaller-profileinstaller-1.4.1-sources.jar
 androidx.room:room-common-jvm:2.7.2	b2a00b88c8b8d810d07ecbdf92fdff47db7f0ea884efe5c31cda7a526c9b1ae5	jar	androidx.room-room-common-jvm-2.7.2-sources.jar
 androidx.room:room-ktx:2.7.2	721e00a36367d9e6e43f86de1ce5bfa43043ab7091170e44100a239d0ebda4ab	aar	androidx.room-room-ktx-2.7.2-sources.jar
 androidx.room:room-runtime-android:2.7.2	1382348cc0b63869b1019f35bfc75c7d86e8b3991d87be96e1a245e42314910c	aar	androidx.room-room-runtime-android-2.7.2-sources.jar
