@@ -1,5 +1,7 @@
 package com.aura.music.ui.addsong
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,7 +72,7 @@ fun AddSongPanel(
                     if (state.url.isNotEmpty()) {
                         IconButton(onClick = { viewModel.setUrl("") }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
+                                imageVector = AppIcons.Clear,
                                 contentDescription = "Clear"
                             )
                         }
@@ -114,7 +110,7 @@ fun AddSongPanel(
                 shape = RoundedCornerShape(AuraRadius.Md)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CloudDownload,
+                    imageVector = AppIcons.CloudDownload,
                     contentDescription = null
                 )
                 Spacer(modifier = Modifier.width(AuraSpacing.Xs))
@@ -170,7 +166,7 @@ fun AddSongPanel(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MusicNote,
+                                imageVector = AppIcons.MusicNote,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(28.dp)
@@ -221,22 +217,12 @@ fun AddSongPanel(
                             modifier = Modifier.padding(AuraSpacing.Md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (info.thumbnailUrl != null) {
-                                AsyncImage(
-                                    model = info.thumbnailUrl,
-                                    contentDescription = info.title,
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(RoundedCornerShape(AuraRadius.Md))
-                                )
-                            } else {
-                                AlbumArt(
-                                    thumbnailPath = null,
-                                    contentDescription = null,
-                                    size = 64.dp,
-                                    cornerRadius = AuraRadius.Md
-                                )
-                            }
+                            AlbumArt(
+                                thumbnailPath = info.thumbnailUrl,
+                                contentDescription = info.title,
+                                size = 64.dp,
+                                cornerRadius = AuraRadius.Md
+                            )
                             Spacer(modifier = Modifier.width(AuraSpacing.Sm))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -283,22 +269,12 @@ fun AddSongPanel(
                     ) {
                         Column(modifier = Modifier.padding(AuraSpacing.Md)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (preview.thumbnailUrl != null) {
-                                    AsyncImage(
-                                        model = preview.thumbnailUrl,
-                                        contentDescription = preview.title,
-                                        modifier = Modifier
-                                            .size(64.dp)
-                                            .clip(RoundedCornerShape(AuraRadius.Md))
-                                    )
-                                } else {
-                                    AlbumArt(
-                                        thumbnailPath = null,
-                                        contentDescription = null,
-                                        size = 64.dp,
-                                        cornerRadius = AuraRadius.Md
-                                    )
-                                }
+                                AlbumArt(
+                                    thumbnailPath = preview.thumbnailUrl,
+                                    contentDescription = preview.title,
+                                    size = 64.dp,
+                                    cornerRadius = AuraRadius.Md
+                                )
                                 Spacer(modifier = Modifier.width(AuraSpacing.Sm))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -417,7 +393,7 @@ fun AddSongPanel(
                             verticalArrangement = Arrangement.spacedBy(AuraSpacing.Sm)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = AppIcons.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(44.dp)
@@ -453,7 +429,7 @@ fun AddSongPanel(
                             verticalArrangement = Arrangement.spacedBy(AuraSpacing.Sm)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = AppIcons.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(44.dp)
@@ -503,7 +479,7 @@ fun AddSongPanel(
                             verticalArrangement = Arrangement.spacedBy(AuraSpacing.Sm)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Error,
+                                imageVector = AppIcons.Error,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(44.dp)

@@ -1,5 +1,6 @@
 package com.aura.music.domain.repository
 
+import androidx.compose.runtime.Immutable
 import com.aura.music.data.db.SavedTrackEntity
 import com.aura.music.data.db.SavedTrackWithTags
 import com.aura.music.data.db.SongEntity
@@ -13,6 +14,7 @@ import com.aura.music.data.db.TagEntity
  * resolve to stream transients. [tags] rides along for filtering and rows.
  * Exactly one of [song]/[saved] is set.
  */
+@Immutable
 data class UnifiedTrack(
     val song: SongEntity?,
     val saved: SavedTrackEntity?,

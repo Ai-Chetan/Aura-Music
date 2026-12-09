@@ -1,5 +1,7 @@
 package com.aura.music.ui.add
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,10 +16,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +34,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aura.music.ui.addsong.AddSongPanel
 import com.aura.music.ui.addsong.AddSongViewModel
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraToast
 import com.aura.music.ui.components.AuraTopBar
 import com.aura.music.ui.components.collectToast
@@ -104,7 +101,6 @@ fun AddScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
 
         Column(
             modifier = Modifier
@@ -129,7 +125,7 @@ fun AddScreen(
                 placeholder = { Text("Song, artist, or paste a link") },
                 leadingIcon = {
                     Icon(
-                        imageVector = if (linkMode) Icons.Default.Link else Icons.Default.Search,
+                        imageVector = if (linkMode) AppIcons.Link else AppIcons.Search,
                         contentDescription = null,
                         tint = if (linkMode) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,7 +142,7 @@ fun AddScreen(
                             modifier = Modifier.tourAnchor(TourAnchors.ADD_LINK)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Link,
+                                imageVector = AppIcons.Link,
                                 contentDescription = if (linkMode) "Link mode on" else "Search a link",
                                 tint = if (linkMode) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -155,7 +151,7 @@ fun AddScreen(
                         if (text.isNotEmpty()) {
                             IconButton(onClick = { text = "" }) {
                                 Icon(
-                                    imageVector = Icons.Default.Clear,
+                                    imageVector = AppIcons.Clear,
                                     contentDescription = "Clear"
                                 )
                             }

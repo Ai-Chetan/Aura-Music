@@ -23,7 +23,10 @@ class SavedTrackRepositoryImpl @Inject constructor(
         dao.observeAllWithTags()
 
     override fun observeSavedUrls(): Flow<Set<String>> =
-        dao.observeAll().map { list -> list.map { it.url }.toSet() }
+        dao.observeAllUrls().map { it.toSet() }
+
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<SavedTrackEntity>> =
+        dao.getRecentlyPlayed(limit)
 
     override suspend fun save(track: YouTubeTrack): Boolean {
         if (dao.getByUrl(track.url) != null) return false

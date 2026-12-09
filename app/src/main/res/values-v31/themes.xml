@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 31+ system splash: match the Compose splash exactly (same deep
+         background as windowBackground + the launcher mark) so the handoff
+         from system splash to AuraSplash is seamless instead of flashing
+         the platform default icon-on-white. -->
+    <style name="Theme.Aura" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowBackground">#FF07131F</item>
+        <item name="android:windowSplashScreenBackground">#FF07131F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">200</item>
+    </style>
+</resources>

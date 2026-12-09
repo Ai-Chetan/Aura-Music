@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -106,7 +103,7 @@ fun SectionHeader(
                 color = MaterialTheme.colorScheme.primary
             )
             Icon(
-                imageVector = Icons.Default.ChevronRight,
+                imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
@@ -186,7 +183,7 @@ fun StreamRow(
         } else {
             IconButton(onClick = onPlay) {
                 Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                    imageVector = AppIcons.PlayArrow,
                     contentDescription = "Stream now",
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -283,7 +280,7 @@ fun HeroHitCard(
                     shape = CircleShape
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = AppIcons.PlayArrow,
                         contentDescription = "Play top hit",
                         modifier = Modifier.size(28.dp)
                     )

@@ -36,7 +36,7 @@ fun AudioReactiveWaveform(
     flow: StateFlow<FloatArray>,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    barCount: Int = 48,
+    barCount: Int = 40,
     primaryColor: Color = GradientBlue,
     secondaryColor: Color = GradientCyan
 ) {
@@ -64,6 +64,14 @@ fun AudioReactiveWaveform(
 
     val live = isPlaying && magnitudes.any { it > 0.02f }
 
+    // Remembered brush: creating a gradient per draw (per frame!) was pure
+    // allocation churn in the hottest draw loop on the player screen.
+    val brush = androidx.compose.runtime.remember(primaryColor, secondaryColor) {
+        Brush.verticalGradient(
+            colors = listOf(secondaryColor, primaryColor, secondaryColor)
+        )
+    }
+
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -71,9 +79,6 @@ fun AudioReactiveWaveform(
 
         val gap = w / barCount
         val barW = (gap * 0.55f).coerceAtLeast(2f)
-        val brush = Brush.verticalGradient(
-            colors = listOf(secondaryColor, primaryColor, secondaryColor)
-        )
 
         for (i in 0 until barCount) {
             // Linear resample of FFT buckets onto bars.

@@ -1,5 +1,6 @@
 package com.aura.music.ui.songdetail
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,10 +24,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class SongDetailUiState(
     val song: SongEntity? = null,
     val songTags: List<TagEntity> = emptyList(),
-    val allTags: List<TagEntity> = emptyList()
+    val allTags: List<TagEntity> = emptyList(),
+    /** True until the song lookup settles — distinguishes "loading" from genuinely missing. */
+    val isLoading: Boolean = true
 ) {
     val availableTags: List<TagEntity>
         get() {
@@ -47,6 +51,7 @@ class SongDetailViewModel @Inject constructor(
     private val songId: Long = savedStateHandle.get<Long>("songId") ?: -1L
 
     private val song = MutableStateFlow<SongEntity?>(null)
+    private val songLoaded = MutableStateFlow(false)
 
     /** One-shot user-facing errors (tag ops, loads) — collected as toasts. */
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -54,13 +59,15 @@ class SongDetailViewModel @Inject constructor(
 
     val uiState: StateFlow<SongDetailUiState> = combine(
         song,
+        songLoaded,
         tagRepository.observeTagsForSong(songId),
         tagRepository.observeAllTags()
-    ) { songValue, songTags, allTags ->
+    ) { songValue, loaded, songTags, allTags ->
         SongDetailUiState(
             song = songValue,
             songTags = songTags,
-            allTags = allTags
+            allTags = allTags,
+            isLoading = !loaded
         )
     }.stateIn(
         scope = viewModelScope,
@@ -74,6 +81,8 @@ class SongDetailViewModel @Inject constructor(
                 song.value = songRepository.getSongById(songId)
             } catch (_: Exception) {
                 // uiState keeps song=null → the screen shows its not-found state.
+            } finally {
+                songLoaded.value = true
             }
         }
     }

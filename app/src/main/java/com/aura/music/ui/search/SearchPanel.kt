@@ -1,5 +1,7 @@
 package com.aura.music.ui.search
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,13 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,7 +74,7 @@ fun SearchPanel(
             shape = RoundedCornerShape(AuraRadius.Md)
         ) {
             Icon(
-                imageVector = Icons.Default.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = null
             )
             Spacer(modifier = Modifier.width(AuraSpacing.Xs))
@@ -106,7 +101,7 @@ fun SearchPanel(
             is SearchPhase.Idle -> {
                 if (!gate.allowed) {
                     GatePlaceholder(
-                        icon = Icons.Default.CloudOff,
+                        icon = AppIcons.CloudOff,
                         title = "Search needs data",
                         subtitle = gate.reason?.message()
                             ?: "Turn on dynamic content to search YouTube.",
@@ -121,7 +116,7 @@ fun SearchPanel(
                         contentAlignment = Alignment.Center
                     ) {
                         AuraEmptyState(
-                            icon = Icons.Default.Search,
+                            icon = AppIcons.Search,
                             title = "Find any song",
                             subtitle = "Results stream straight from YouTube"
                         )
@@ -141,7 +136,7 @@ fun SearchPanel(
                     contentAlignment = Alignment.Center
                 ) {
                     AuraEmptyState(
-                        icon = Icons.Default.Search,
+                        icon = AppIcons.Search,
                         title = "No songs found",
                         subtitle = "Try a different song or artist"
                     )
@@ -156,7 +151,7 @@ fun SearchPanel(
                     contentAlignment = Alignment.Center
                 ) {
                     AuraEmptyState(
-                        icon = Icons.Default.Search,
+                        icon = AppIcons.Search,
                         title = "Search failed",
                         subtitle = phase.message,
                         actionLabel = "Retry",
@@ -194,7 +189,7 @@ fun SearchPanel(
                                 val saved = track.url in savedUrls
                                 IconButton(onClick = { viewModel.toggleSave(track) }) {
                                     Icon(
-                                        imageVector = if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                        imageVector = if (saved) AppIcons.Bookmark else AppIcons.BookmarkBorder,
                                         contentDescription = if (saved) "Remove from Saved" else "Save (needs internet)",
                                         tint = if (saved) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -206,7 +201,7 @@ fun SearchPanel(
                                 ) {
                                     val queued = track.url in state.queuedUrls
                                     Icon(
-                                        imageVector = if (queued) Icons.Default.Done else Icons.Default.CloudDownload,
+                                        imageVector = if (queued) AppIcons.Done else AppIcons.CloudDownload,
                                         contentDescription = if (queued) "Download queued" else "Save to vault",
                                         tint = if (queued) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant

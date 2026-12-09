@@ -1,5 +1,7 @@
 package com.aura.music.ui.songdetail
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +46,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import com.aura.music.ui.components.AlbumArt
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraEmptyState
 import com.aura.music.ui.components.AuraToast
 import com.aura.music.ui.components.AuraTopBar
@@ -71,15 +66,15 @@ fun SongDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tagUsage by viewModel.tagUsage.collectAsStateWithLifecycle()
-    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val playlistMembership by viewModel.playlistMembership.collectAsStateWithLifecycle()
+    // Playlists/membership are only collected when the picker opens (below)
+    // — subscribing at screen open ran a Room query for a dialog that
+    // usually never shows.
     val toast = collectToast(viewModel.messages)
     var newTagName by rememberSaveable { mutableStateOf("") }
     var showManageTags by rememberSaveable { mutableStateOf(false) }
     var showPlaylistPicker by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -102,19 +97,35 @@ fun SongDetailScreen(
         Spacer(modifier = Modifier.height(AuraSpacing.Md))
 
         if (song == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(AuraSpacing.Xxl),
-                contentAlignment = Alignment.Center
-            ) {
-                AuraEmptyState(
-                    icon = Icons.Default.MusicNote,
-                    title = "Song not found",
-                    subtitle = "It may have been deleted from your vault.",
-                    actionLabel = "Go back",
-                    onAction = onBack
-                )
+            // While the lookup is in flight show a quiet placeholder —
+            // flashing "Song not found" first made every detail open look
+            // broken/laggy even when the song arrived a frame later.
+            if (state.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(AuraSpacing.Xxl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AuraEmptyState(
+                        icon = AppIcons.MusicNote,
+                        title = "Song not found",
+                        subtitle = "It may have been deleted from your vault.",
+                        actionLabel = "Go back",
+                        onAction = onBack
+                    )
+                }
             }
             AuraToast(toast)
             return@Box
@@ -167,7 +178,7 @@ fun SongDetailScreen(
                 .height(48.dp),
             shape = RoundedCornerShape(AuraRadius.Lg)
         ) {
-            Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null)
+            Icon(imageVector = AppIcons.PlayArrow, contentDescription = null)
             Spacer(modifier = Modifier.width(AuraSpacing.Xs))
             Text("Play")
         }
@@ -184,7 +195,7 @@ fun SongDetailScreen(
                 .padding(horizontal = AuraSpacing.Md)
         ) {
             Icon(
-                imageVector = Icons.Default.PlaylistAdd,
+                imageVector = AppIcons.PlaylistAdd,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
@@ -243,7 +254,7 @@ fun SongDetailScreen(
                             modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = AppIcons.Close,
                                 contentDescription = "Remove ${tag.name}",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -327,7 +338,7 @@ fun SongDetailScreen(
                 enabled = newTagName.isNotBlank()
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = AppIcons.Add,
                     contentDescription = null
                 )
                 Text("Add")
@@ -349,6 +360,8 @@ fun SongDetailScreen(
     // state.song is nullable and `state` is delegated — pin it for the dialog.
     val detailSong = state.song
     if (showPlaylistPicker && detailSong != null) {
+        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+        val playlistMembership by viewModel.playlistMembership.collectAsStateWithLifecycle()
         PlaylistPickerDialog(
             trackLabel = detailSong.title,
             playlists = playlists,

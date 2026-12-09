@@ -1,6 +1,11 @@
 package com.aura.music.ui.settings
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aura.music.data.network.BlockReason
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraSectionTitle
 import com.aura.music.ui.components.AuraTopBar
 import com.aura.music.ui.components.GlassCard
@@ -64,16 +64,13 @@ fun SettingsScreen(
         return
     }
 
+    // No inner Scaffold (the shell's Scaffold already applies insets and
+    // bottom-bar padding).
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
-        Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .windowInsetsPadding(WindowInsets.statusBars)
                     .verticalScroll(rememberScrollState())
             ) {
                 AuraTopBar(title = "Settings", onBack = { onBack() })
@@ -212,7 +209,6 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(AuraSpacing.Xxl))
             }
-        }
     }
 }
 
@@ -242,7 +238,7 @@ private fun SettingsRow(
             )
         }
         Icon(
-            imageVector = Icons.Default.ChevronRight,
+            imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -294,7 +290,7 @@ private fun ConnectionStatusRow(
         }
         if (blockedReason == null) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )

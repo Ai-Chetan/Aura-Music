@@ -57,7 +57,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Cosmetic/background setup waits until the first frame is on its
+        // way — cold start should spend its first milliseconds on UI, not
+        // DB seeding or a permission dialog over the splash.
         lifecycleScope.launch {
+            kotlinx.coroutines.delay(350)
             try {
                 defaultTagSeeder.seedIfEmpty()
             } catch (_: Exception) {
@@ -65,7 +69,15 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        requestNotificationPermissionIfNeeded()
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(1_800)
+            if (lifecycle.currentState.isAtLeast(
+                    androidx.lifecycle.Lifecycle.State.STARTED
+                )
+            ) {
+                requestNotificationPermissionIfNeeded()
+            }
+        }
 
         enableEdgeToEdge()
         setContent {

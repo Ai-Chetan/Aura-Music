@@ -17,6 +17,9 @@ interface SavedTrackRepository {
     /** Watch URLs currently bookmarked — drives save/unsave icon state. */
     fun observeSavedUrls(): Flow<Set<String>>
 
+    /** Most recently played bookmarks (lean query — no full-table filter in memory). */
+    fun observeRecentlyPlayed(limit: Int): Flow<List<SavedTrackEntity>>
+
     /** Returns false when the URL was already saved. */
     suspend fun save(track: YouTubeTrack): Boolean
 

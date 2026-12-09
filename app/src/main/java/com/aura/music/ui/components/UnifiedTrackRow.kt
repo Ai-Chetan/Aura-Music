@@ -2,16 +2,6 @@ package com.aura.music.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -88,7 +78,7 @@ fun UnifiedTrackRow(
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
+                        imageVector = AppIcons.MoreVert,
                         contentDescription = "Track options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -97,47 +87,47 @@ fun UnifiedTrackRow(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
-                    MenuEntry("Play", Icons.Default.PlayArrow) {
+                    MenuEntry("Play", AppIcons.PlayArrow) {
                         menuExpanded = false; onPlay()
                     }
-                    MenuEntry("Play next", Icons.Default.QueueMusic) {
+                    MenuEntry("Play next", AppIcons.QueueMusic) {
                         menuExpanded = false; onPlayNext()
                     }
-                    MenuEntry("Add to queue", Icons.AutoMirrored.Filled.PlaylistAdd) {
+                    MenuEntry("Add to queue", AppIcons.PlaylistAdd) {
                         menuExpanded = false; onQueue()
                     }
                     onAddToPlaylist?.let { handler ->
-                        MenuEntry("Add to playlist…", Icons.Default.QueueMusic) {
+                        MenuEntry("Add to playlist…", AppIcons.QueueMusic) {
                             menuExpanded = false; handler()
                         }
                     }
                     onTags?.let { handler ->
-                        MenuEntry("Tags…", Icons.Default.Tag) {
+                        MenuEntry("Tags…", AppIcons.Tag) {
                             menuExpanded = false; handler()
                         }
                     }
                     onDetails?.let { handler ->
-                        MenuEntry("Details", Icons.Default.Info) {
+                        MenuEntry("Details", AppIcons.Info) {
                             menuExpanded = false; handler()
                         }
                     }
                     onDownload?.let { handler ->
-                        MenuEntry("Download offline", Icons.Default.CloudDownload) {
+                        MenuEntry("Download offline", AppIcons.CloudDownload) {
                             menuExpanded = false; handler()
                         }
                     }
                     onRemoveFromPlaylist?.let { handler ->
-                        MenuEntry("Remove from playlist", Icons.Default.DeleteOutline) {
+                        MenuEntry("Remove from playlist", AppIcons.DeleteOutline) {
                             menuExpanded = false; handler()
                         }
                     }
                     onDeleteDownload?.let {
-                        MenuEntry("Remove download", Icons.Default.Delete, danger = true) {
+                        MenuEntry("Remove download", AppIcons.Delete, danger = true) {
                             menuExpanded = false; confirmDelete = true
                         }
                     }
                     onUnsave?.let {
-                        MenuEntry("Remove from Saved", Icons.Default.Delete, danger = true) {
+                        MenuEntry("Remove from Saved", AppIcons.Delete, danger = true) {
                             menuExpanded = false; confirmUnsave = true
                         }
                     }

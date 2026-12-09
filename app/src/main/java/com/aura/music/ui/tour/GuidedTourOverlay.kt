@@ -1,5 +1,7 @@
 package com.aura.music.ui.tour
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
@@ -41,13 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -518,7 +513,7 @@ private fun BoxScope.FloatingPointer(pointingUp: Boolean, xPx: Float, yPx: Float
             )
         }
         Icon(
-            imageVector = Icons.Default.Check,
+            imageVector = AppIcons.Check,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
@@ -601,7 +596,7 @@ private fun TooltipCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MusicNote,
+                            imageVector = AppIcons.MusicNote,
                             contentDescription = null,
                             tint = accent,
                             modifier = Modifier.size(16.dp)
@@ -686,7 +681,7 @@ private fun TooltipCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = AppIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(16.dp)
@@ -741,7 +736,7 @@ private fun MockPreview(kind: TourMock) {
                 rankAccent = true,
                 trailing = {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
+                        imageVector = AppIcons.MoreVert,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -755,7 +750,7 @@ private fun MockPreview(kind: TourMock) {
                 onPlay = {},
                 trailing = {
                     Icon(
-                        imageVector = Icons.Default.QueueMusic,
+                        imageVector = AppIcons.QueueMusic,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -791,7 +786,7 @@ private fun MockPreview(kind: TourMock) {
                         )
                     }
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = AppIcons.PlayArrow,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -957,7 +952,7 @@ private fun FinishPanel(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CloudDownload,
+                        imageVector = AppIcons.CloudDownload,
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(20.dp)
@@ -1078,7 +1073,7 @@ private fun FinishPanel(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CloudDownload,
+                        imageVector = AppIcons.CloudDownload,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp)

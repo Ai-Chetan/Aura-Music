@@ -1,5 +1,6 @@
 package com.aura.music.ui.library
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aura.music.data.db.PlaylistWithCount
@@ -19,6 +20,7 @@ import com.aura.music.domain.repository.StarterBatchStatus
 import com.aura.music.domain.repository.TagRepository
 import com.aura.music.domain.repository.TagUsage
 import com.aura.music.domain.repository.UnifiedTrack
+import com.aura.music.domain.repository.displayEquivalentTo
 import com.aura.music.domain.repository.filterUnifiedTracks
 import com.aura.music.domain.repository.mergeUnifiedTracks
 import com.aura.music.playback.PlaybackController
@@ -32,12 +34,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class LibraryUiState(
     /** True until both tables' first emissions — skeletons, not fake "empty". */
     val isLoading: Boolean = true,
@@ -80,12 +84,19 @@ class LibraryViewModel @Inject constructor(
     private val sortMode = MutableStateFlow(LibrarySortMode.RECENT)
     private val segment = MutableStateFlow(LibrarySegment.ALL)
 
+    // Eagerly (not WhileSubscribed) for the library's list flows: this
+    // ViewModel is retained across tab switches (the nav graph saves tab
+    // state), and keeping the Room flows collected while Library is
+    // off-screen means returning shows the current list instantly instead
+    // of cancelling after a few seconds away and re-querying on return.
+    // Room flows cost nothing between DB writes.
+
     /** Live in-progress downloads (starter tracks, pasted links). */
     val activeDownloads: StateFlow<List<ActiveDownload>> =
         songRepository.observeActiveDownloads()
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
+                started = SharingStarted.Eagerly,
                 initialValue = emptyList()
             )
 
@@ -94,7 +105,7 @@ class LibraryViewModel @Inject constructor(
         songRepository.observePlaylistImports()
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
+                started = SharingStarted.Eagerly,
                 initialValue = emptyList()
             )
 
@@ -103,7 +114,7 @@ class LibraryViewModel @Inject constructor(
         songRepository.observeStarterBatch()
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
+                started = SharingStarted.Eagerly,
                 initialValue = null
             )
 
@@ -112,7 +123,7 @@ class LibraryViewModel @Inject constructor(
         playlistRepository.observePlaylists()
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
+                started = SharingStarted.Eagerly,
                 initialValue = emptyList()
             )
 
@@ -126,18 +137,21 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    /** The merged, unfiltered library (downloads + bookmarks, deduped by URL). */
+    /**
+     * The merged, unfiltered library (downloads + bookmarks, deduped by URL).
+     * Tag assignments ride inside both `*WithTags` relations, so a separate
+     * tags flow (previously combined and then ignored) only forced redundant
+     * full-list merges on tag-only writes.
+     */
     private val mergedTracks: StateFlow<List<UnifiedTrack>> = combine(
         songRepository.observeAllSongs(),
-        savedTrackRepository.observeSavedWithTags(),
-        tagRepository.observeAllTags()
-    ) { songs, saved, tags ->
-        Triple(songs, saved, tags)
-    }.map { (songs, saved, _) ->
+        savedTrackRepository.observeSavedWithTags()
+    ) { songs, saved ->
         mergeUnifiedTracks(songs, saved)
-    }.stateIn(
+    }.distinctUntilChanged { a, b -> a.displayEquivalentTo(b) }
+    .stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Eagerly,
         initialValue = emptyList()
     )
 
@@ -177,7 +191,7 @@ class LibraryViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Eagerly,
         initialValue = LibraryUiState()
     )
 
@@ -418,7 +432,7 @@ class LibraryViewModel @Inject constructor(
         .map { it.currentSong?.sourceUrl }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.Eagerly,
             initialValue = null
         )
 

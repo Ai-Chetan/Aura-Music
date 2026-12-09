@@ -2,6 +2,7 @@ package com.aura.music.ui.backup
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,6 +27,7 @@ import com.aura.music.data.backup.ShareFiles
 import java.time.LocalDate
 import javax.inject.Inject
 
+@Immutable
 data class BackupUiState(
     val excludedTags: Set<String> = emptySet(),
     /** True = export only [selectedSongIds]; false = complete export. */

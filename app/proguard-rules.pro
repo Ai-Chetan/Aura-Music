@@ -3,9 +3,21 @@
 # in the Android SDK tools default ProGuard rules.
 
 # Keep NewPipeExtractor and its runtime dependencies from being shrunk/obfuscated
-# in release builds until release hardening is explicitly tested.
+# (device-verified under R8: cold start, stream extraction, playback.
+# Downloads / playlist & backup import still to smoke-test on device.)
 -keep class org.schabi.newpipe.extractor.** { *; }
 -dontwarn org.schabi.newpipe.extractor.**
+
+# Extractor runtime deps that touch reflection/class-loading by name
+# (Rhino JS engine for player deciphering, jsoup parser internals).
+-keep class org.mozilla.javascript.** { *; }
+-dontwarn org.mozilla.javascript.**
+-keep class org.jsoup.** { *; }
+-dontwarn org.jsoup.**
+-keep class fi.iki.elonen.** { *; }
+-dontwarn fi.iki.elonen.**
+-keep class com.grack.nanojson.** { *; }
+-dontwarn com.grack.nanojson.**
 
 # OkHttp
 -dontwarn okhttp3.**

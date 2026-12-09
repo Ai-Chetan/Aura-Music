@@ -1,7 +1,10 @@
 package com.aura.music.ui.navigation
 
+import com.aura.music.ui.components.AppIcons
+
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -12,9 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -38,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.aura.music.ui.add.AddScreen
 import com.aura.music.ui.backup.BackupScreen
+import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.MiniPlayer
 import com.aura.music.ui.home.HomeScreen
 import com.aura.music.ui.library.LibraryScreen
@@ -55,6 +56,24 @@ import com.aura.music.ui.tour.TourNavigator
 import com.aura.music.ui.tour.buildAuraTour
 import com.aura.music.ui.tour.tourAnchor
 import kotlinx.coroutines.delay
+
+/**
+ * Tab navigation that *saves* the outgoing tab's state instead of
+ * destroying it: ViewModels, scroll positions, search text and filter
+ * choices all survive a tab switch, so returning is an instant restore
+ * (data already in memory) rather than a cold rebuild with shimmer
+ * placeholders. HOME stays the graph root every tab pops back to.
+ */
+private fun NavHostController.navigateTab(route: String) {
+    navigate(route) {
+        popUpTo(Routes.HOME) {
+            inclusive = false
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 object Routes {
     const val HOME = "home"
@@ -90,7 +109,6 @@ fun AuraNavHost(
     playerViewModel: NowPlayingViewModel = hiltViewModel(),
     onboardingViewModel: OnboardingViewModel = hiltViewModel()
 ) {
-    val currentTrack by playerViewModel.currentTrack.collectAsStateWithLifecycle()
     val onboardingCompleted by onboardingViewModel.onboardingCompleted.collectAsStateWithLifecycle()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -100,24 +118,18 @@ fun AuraNavHost(
     val tour = remember { TourController() }
     val tourNavigator = remember(navController, tour) {
         object : TourNavigator {
-            override fun goHome() {
-                navController.navigate(Routes.HOME) {
-                    popUpTo(Routes.HOME) { inclusive = false }
-                    launchSingleTop = true
-                }
-            }
+            override fun goHome() = navController.navigateTab(Routes.HOME)
 
-            override fun goLibrary() {
-                navController.navigate(Routes.LIBRARY) {
-                    popUpTo(Routes.HOME) { inclusive = false }
-                    launchSingleTop = true
-                }
-            }
+            override fun goLibrary() = navController.navigateTab(Routes.LIBRARY)
 
             override fun goAdd() {
                 navController.navigate(Routes.add(0)) {
-                    popUpTo(Routes.HOME) { inclusive = false }
+                    popUpTo(Routes.HOME) {
+                        inclusive = false
+                        saveState = true
+                    }
                     launchSingleTop = true
+                    restoreState = true
                 }
             }
 
@@ -151,10 +163,7 @@ fun AuraNavHost(
         tour.end()
         onboardingViewModel.complete()
         if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-            navController.navigate(Routes.HOME) {
-                popUpTo(Routes.HOME) { inclusive = false }
-                launchSingleTop = true
-            }
+            navController.navigateTab(Routes.HOME)
         }
     }
 
@@ -180,45 +189,41 @@ fun AuraNavHost(
 
     CompositionLocalProvider(LocalTour provides tour) {
         Box(modifier = modifier.fillMaxSize()) {
+            // One static ambient background for the whole shell instead of
+            // one per screen: during nav transitions both destinations
+            // used to draw their (identical) canvas backgrounds. Screens
+            // that need their own look (Now Playing's animated wave) still
+            // draw theirs on top.
+            AmbientBackground()
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 bottomBar = {
                     if (!showShell) return@Scaffold
                     Column {
-                        AnimatedVisibility(
-                            visible = currentTrack != null,
-                            enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-                            exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
-                        ) {
-                            if (currentTrack != null) {
-                                MiniPlayer(
-                                    onOpenPlayer = {
-                                        navController.navigate(Routes.NOW_PLAYING) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    onTogglePlay = playerViewModel::togglePlayPause,
-                                    onNext = playerViewModel::skipToNext,
-                                    onPrevious = playerViewModel::skipToPrevious,
-                                    modifier = Modifier.tourAnchor(TourAnchors.MINI_PLAYER)
-                                )
-                            }
-                        }
+                        // MiniPlayer owns its show/hide animation (it
+                        // self-collects the current song) — the shell no
+                        // longer recomposes on every track change.
+                        MiniPlayer(
+                            onOpenPlayer = {
+                                navController.navigate(Routes.NOW_PLAYING) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onTogglePlay = playerViewModel::togglePlayPause,
+                            onNext = playerViewModel::skipToNext,
+                            onPrevious = playerViewModel::skipToPrevious,
+                            modifier = Modifier.tourAnchor(TourAnchors.MINI_PLAYER)
+                        )
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
                         ) {
                             NavigationBarItem(
                                 selected = currentRoute == Routes.HOME,
-                                onClick = {
-                                    navController.navigate(Routes.HOME) {
-                                        popUpTo(Routes.HOME) { inclusive = false }
-                                        launchSingleTop = true
-                                    }
-                                },
+                                onClick = { navController.navigateTab(Routes.HOME) },
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Default.Home,
+                                        imageVector = AppIcons.Home,
                                         contentDescription = "Home"
                                     )
                                 },
@@ -227,15 +232,10 @@ fun AuraNavHost(
                             NavigationBarItem(
                                 selected = currentRoute == Routes.LIBRARY ||
                                     (currentRoute?.startsWith("song/") == true),
-                                onClick = {
-                                    navController.navigate(Routes.LIBRARY) {
-                                        popUpTo(Routes.HOME) { inclusive = false }
-                                        launchSingleTop = true
-                                    }
-                                },
+                                onClick = { navController.navigateTab(Routes.LIBRARY) },
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Default.LibraryMusic,
+                                        imageVector = AppIcons.LibraryMusic,
                                         contentDescription = "Library"
                                     )
                                 },
@@ -247,13 +247,20 @@ fun AuraNavHost(
                 }
             ) { innerPadding ->
                 Box(modifier = Modifier.padding(innerPadding)) {
+                    // Short fixed tweens everywhere. The previous defaults
+                    // (spring slides across both full screens) kept two
+                    // heavy pages animating — and recomposing — for the
+                    // better part of a second on every switch, which read
+                    // as lag. A 180ms fade is GPU-cheap and settles fast;
+                    // destinations with real spatial meaning (player,
+                    // detail pages) override with a small slide below.
                     NavHost(
                         navController = navController,
                         startDestination = Routes.HOME,
-                        enterTransition = { slideInHorizontally(initialOffsetX = { it / 6 }) + fadeIn() },
-                        exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 6 }) + fadeOut() },
-                        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 6 }) + fadeIn() },
-                        popExitTransition = { slideOutHorizontally(targetOffsetX = { it / 6 }) + fadeOut() }
+                        enterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
+                        exitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
+                        popEnterTransition = { fadeIn(tween(180, easing = FastOutSlowInEasing)) },
+                        popExitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) }
                     ) {
                         composable(Routes.LIBRARY) {
                             LibraryScreen(
@@ -285,9 +292,7 @@ fun AuraNavHost(
                                     }
                                 },
                                 onOpenLibrary = {
-                                    navController.navigate(Routes.LIBRARY) {
-                                        launchSingleTop = true
-                                    }
+                                    navController.navigateTab(Routes.LIBRARY)
                                 },
                                 onOpenSettings = {
                                     navController.navigate(Routes.SETTINGS)
@@ -357,7 +362,25 @@ fun AuraNavHost(
                             )
                         }
 
-                        composable(Routes.NOW_PLAYING) {
+                        composable(
+                            Routes.NOW_PLAYING,
+                            enterTransition = {
+                                fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 8 }
+                            },
+                            exitTransition = {
+                                fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                                    slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 8 }
+                            },
+                            popEnterTransition = {
+                                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 10 }
+                            },
+                            popExitTransition = {
+                                fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                                    slideOutVertically(tween(180, easing = FastOutSlowInEasing)) { it / 10 }
+                            }
+                        ) {
                             NowPlayingScreen(
                                 onBack = { navController.popBackStack() }
                             )
@@ -367,7 +390,23 @@ fun AuraNavHost(
                             route = Routes.SONG_DETAIL,
                             arguments = listOf(
                                 navArgument("songId") { type = NavType.LongType }
-                            )
+                            ),
+                            enterTransition = {
+                                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 10 }
+                            },
+                            exitTransition = {
+                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 12 }
+                            },
+                            popEnterTransition = {
+                                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 }
+                            },
+                            popExitTransition = {
+                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 10 }
+                            }
                         ) {
                             SongDetailScreen(
                                 onBack = { navController.popBackStack() }
@@ -378,7 +417,23 @@ fun AuraNavHost(
                             route = Routes.PLAYLIST_DETAIL,
                             arguments = listOf(
                                 navArgument("playlistId") { type = NavType.LongType }
-                            )
+                            ),
+                            enterTransition = {
+                                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 10 }
+                            },
+                            exitTransition = {
+                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 12 }
+                            },
+                            popEnterTransition = {
+                                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 12 }
+                            },
+                            popExitTransition = {
+                                fadeOut(tween(140, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 10 }
+                            }
                         ) {
                             PlaylistDetailScreen(
                                 onBack = { navController.popBackStack() },
@@ -404,8 +459,12 @@ fun AuraNavHost(
                     tour.end()
                     onboardingViewModel.complete()
                     navController.navigate(Routes.addSearch(query)) {
-                        popUpTo(Routes.HOME) { inclusive = false }
+                        popUpTo(Routes.HOME) {
+                            inclusive = false
+                            saveState = true
+                        }
                         launchSingleTop = true
+                        restoreState = true
                     }
                 },
                 onDownloadStarters = { tracks ->

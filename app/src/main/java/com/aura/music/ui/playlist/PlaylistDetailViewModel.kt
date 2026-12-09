@@ -1,5 +1,6 @@
 package com.aura.music.ui.playlist
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,6 +15,7 @@ import com.aura.music.domain.repository.SavedTrackRepository
 import com.aura.music.domain.repository.SongRepository
 import com.aura.music.domain.repository.TagRepository
 import com.aura.music.domain.repository.UnifiedTrack
+import com.aura.music.domain.repository.displayEquivalentTo
 import com.aura.music.domain.repository.filterUnifiedTracks
 import com.aura.music.domain.repository.mergeUnifiedTracks
 import com.aura.music.playback.PlaybackController
@@ -27,12 +29,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class PlaylistDetailUiState(
     val loading: Boolean = true,
     val playlist: PlaylistEntity? = null,
@@ -101,6 +105,9 @@ class PlaylistDetailViewModel @Inject constructor(
         songRepository.observeAllSongs(),
         savedTrackRepository.observeSavedWithTags()
     ) { songs, saved -> mergeUnifiedTracks(songs, saved) }
+        // Same guard as the Library list: play/skip counter writes must
+        // not re-filter and recompose the whole playlist.
+        .distinctUntilChanged { a, b -> a.displayEquivalentTo(b) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val uiState: StateFlow<PlaylistDetailUiState> = combine(

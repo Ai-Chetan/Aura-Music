@@ -64,18 +64,30 @@ fun matchesLibraryFilters(
     excluded: Set<String>,
     matchAll: Boolean,
     segment: LibrarySegment = LibrarySegment.ALL
+): Boolean = matchesLibraryFiltersNormalized(
+    track, query.trim(), selected, excluded, matchAll, segment
+)
+
+private fun matchesLibraryFiltersNormalized(
+    track: UnifiedTrack,
+    normalizedQuery: String,
+    selected: Set<String>,
+    excluded: Set<String>,
+    matchAll: Boolean,
+    segment: LibrarySegment
 ): Boolean {
     if (segment == LibrarySegment.OFFLINE && !track.isOffline) return false
     if (segment == LibrarySegment.SAVED && track.saved == null) return false
 
-    val tagNames = track.tags.map { it.name }.toSet()
-    if (tagNames.any { it in excluded }) return false
+    if (excluded.isNotEmpty() && track.tags.any { it.name in excluded }) return false
     val matchesTags = when {
         selected.isEmpty() -> true
-        matchAll -> tagNames.containsAll(selected)
-        else -> tagNames.any { it in selected }
+        matchAll -> {
+            val tagNames = track.tags.mapTo(HashSet(track.tags.size)) { it.name }
+            tagNames.containsAll(selected)
+        }
+        else -> track.tags.any { it.name in selected }
     }
-    val normalizedQuery = query.trim()
     val matchesQuery = normalizedQuery.isEmpty() ||
         track.title.contains(normalizedQuery, ignoreCase = true) ||
         (track.artist?.contains(normalizedQuery, ignoreCase = true) == true)
@@ -96,6 +108,29 @@ fun sortUnifiedTracks(
     LibrarySortMode.DURATION_SHORT -> tracks.sortedBy { it.durationMs }
 }
 
+/**
+ * Display-relevant equality for merged library lists. Play/skip counters
+ * and `lastPlayedAt` change on *every* track transition (the service
+ * increments them in the DB), which re-emits both full tables — without
+ * this guard each play/skip re-merged, re-filtered, re-sorted and
+ * recomposed every visible row even though nothing on screen changed.
+ * Rows render url/title/artist/duration/thumb/tags/status, so those are
+ * the fields compared here; taste stats ride their own flows.
+ */
+fun List<UnifiedTrack>.displayEquivalentTo(other: List<UnifiedTrack>): Boolean {
+    if (size != other.size) return false
+    for (i in indices) {
+        val a = this[i]
+        val b = other[i]
+        if (a.url != b.url || a.title != b.title || a.artist != b.artist ||
+            a.durationMs != b.durationMs || a.thumbnail != b.thumbnail ||
+            a.song?.id != b.song?.id || a.saved?.id != b.saved?.id ||
+            a.tags != b.tags
+        ) return false
+    }
+    return true
+}
+
 fun filterUnifiedTracks(
     tracks: List<UnifiedTrack>,
     query: String,
@@ -104,9 +139,16 @@ fun filterUnifiedTracks(
     matchAll: Boolean,
     segment: LibrarySegment,
     sort: LibrarySortMode
-): List<UnifiedTrack> = sortUnifiedTracks(
-    tracks.filter {
-        matchesLibraryFilters(it, query, selected, excluded, matchAll, segment)
-    },
-    sort
-)
+): List<UnifiedTrack> {
+    // Normalized once for the whole pass — this runs on every keystroke
+    // over the full library, so per-track trim/allocations added up.
+    val normalizedQuery = query.trim()
+    return sortUnifiedTracks(
+        tracks.filter {
+            matchesLibraryFiltersNormalized(
+                it, normalizedQuery, selected, excluded, matchAll, segment
+            )
+        },
+        sort
+    )
+}

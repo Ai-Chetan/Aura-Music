@@ -1,5 +1,6 @@
 package com.aura.music.ui.player
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aura.music.data.db.SongEntity
@@ -156,6 +157,7 @@ class NowPlayingViewModel @Inject constructor(
 }
 
 /** Rarely-changing player chrome (excludes position ticks by construction). */
+@Immutable
 data class PlayerChrome(
     val song: SongEntity? = null,
     val isPlaying: Boolean = false,

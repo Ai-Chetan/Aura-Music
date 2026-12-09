@@ -7,14 +7,19 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -70,6 +75,10 @@ class ListenStatsStore @Inject constructor(
     private var loaded = false
     private var dirty = false
 
+    /** Serializes read-modify-write bumps arriving from concurrent IO callers. */
+    private val bumpMutex = Mutex()
+    private var persistJob: Job? = null
+
     init {
         scope.launch {
             _stats.value = decode(
@@ -80,7 +89,7 @@ class ListenStatsStore @Inject constructor(
                 }
             )
             loaded = true
-            if (dirty) persist()
+            if (dirty) schedulePersist()
         }
     }
 
@@ -95,31 +104,35 @@ class ListenStatsStore @Inject constructor(
     }
 
     private suspend fun bump(url: String, title: String, artist: String?, skip: Boolean) {
-        val now = System.currentTimeMillis()
-        val current = _stats.value
+        bumpMutex.withLock {
+            val now = System.currentTimeMillis()
+            val current = _stats.value
 
-        val track = current.tracks[url] ?: TrackStat(url, title, artist, 0, 0, 0)
-        val updatedTrack = track.copy(
-            title = title.ifBlank { track.title },
-            artist = (artist?.takeIf { it.isNotBlank() } ?: track.artist),
-            plays = track.plays + if (skip) 0 else 1,
-            skips = track.skips + if (skip) 1 else 0,
-            lastPlayedAt = if (skip) track.lastPlayedAt else now
-        )
-        val tracks = (current.tracks + (url to updatedTrack)).evict(TRACK_CAP) { it.plays + it.skips }
-
-        val artistKey = normalizeArtist(artist) ?: normalizeArtist(track.artist)
-        val artists = if (artistKey != null) {
-            val stat = current.artists[artistKey] ?: ArtistStat(0, 0)
-            val updated = ArtistStat(
-                plays = stat.plays + if (skip) 0 else 1,
-                skips = stat.skips + if (skip) 1 else 0
+            val track = current.tracks[url] ?: TrackStat(url, title, artist, 0, 0, 0)
+            val updatedTrack = track.copy(
+                title = title.ifBlank { track.title },
+                artist = (artist?.takeIf { it.isNotBlank() } ?: track.artist),
+                plays = track.plays + if (skip) 0 else 1,
+                skips = track.skips + if (skip) 1 else 0,
+                lastPlayedAt = if (skip) track.lastPlayedAt else now
             )
-            (current.artists + (artistKey to updated)).evict(ARTIST_CAP) { it.plays + it.skips }
-        } else current.artists
+            val tracks = (current.tracks + (url to updatedTrack))
+                .evict(TRACK_CAP) { it.plays + it.skips }
 
-        _stats.value = ListenStats(tracks, artists)
-        persist()
+            val artistKey = normalizeArtist(artist) ?: normalizeArtist(track.artist)
+            val artists = if (artistKey != null) {
+                val stat = current.artists[artistKey] ?: ArtistStat(0, 0)
+                val updated = ArtistStat(
+                    plays = stat.plays + if (skip) 0 else 1,
+                    skips = stat.skips + if (skip) 1 else 0
+                )
+                (current.artists + (artistKey to updated))
+                    .evict(ARTIST_CAP) { it.plays + it.skips }
+            } else current.artists
+
+            _stats.value = ListenStats(tracks, artists)
+            schedulePersist()
+        }
     }
 
     /** Artist affinity: positive = replayed, negative = skipped. Log-damped. */
@@ -130,16 +143,28 @@ class ListenStatsStore @Inject constructor(
         return (ln1p(stat.plays) - 1.6 * ln1p(stat.skips)).coerceIn(-1.5, 1.5)
     }
 
-    private suspend fun persist() {
+    /**
+     * Coalesced write: rapid skipping used to rewrite the whole JSON blob
+     * to DataStore on *every* bump. Now bumps just reset a 1.5s timer and
+     * one encode+write lands when activity settles (stats are soft
+     * signals; losing the tail on process death is acceptable, as before).
+     */
+    private fun schedulePersist() {
         if (!loaded) {
             dirty = true
             return
         }
-        val snapshot = _stats.value
-        try {
-            context.listenStatsDataStore.edit { prefs -> prefs[key] = encode(snapshot) }
-        } catch (_: Exception) {
-            // Stats are best-effort; losing one write is harmless.
+        persistJob?.cancel()
+        persistJob = scope.launch {
+            try {
+                delay(PERSIST_DEBOUNCE_MS)
+                val snapshot = _stats.value
+                context.listenStatsDataStore.edit { prefs -> prefs[key] = encode(snapshot) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Stats are best-effort; losing one write is harmless.
+            }
         }
     }
 
@@ -201,6 +226,7 @@ class ListenStatsStore @Inject constructor(
     companion object {
         private const val TRACK_CAP = 250
         private const val ARTIST_CAP = 150
+        private const val PERSIST_DEBOUNCE_MS = 1_500L
 
         fun normalizeArtist(artist: String?): String? =
             artist?.trim()?.lowercase()?.takeIf { it.isNotBlank() }

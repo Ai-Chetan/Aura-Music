@@ -1,5 +1,6 @@
 package com.aura.music.ui.search
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aura.music.data.network.GateSnapshot
@@ -34,6 +35,7 @@ sealed interface SearchPhase {
     data class Error(val message: String) : SearchPhase
 }
 
+@Immutable
 data class SearchUiState(
     val query: String = "",
     val phase: SearchPhase = SearchPhase.Idle,
@@ -51,7 +53,8 @@ class SearchViewModel @Inject constructor(
     private val playbackController: PlaybackController,
     private val transients: TransientTrackFactory,
     private val upNext: UpNextManager,
-    private val gate: NetworkGate
+    private val gate: NetworkGate,
+    private val streamResolver: com.aura.music.data.stream.StreamResolver
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -100,6 +103,12 @@ class SearchViewModel @Inject constructor(
                         phase = if (tracks.isEmpty()) SearchPhase.Empty
                         else SearchPhase.Results(tracks)
                     )
+                }
+                // Warm the first results so a tap starts from buffering
+                // instead of paying a full extraction first (the resolver
+                // dedupes against any tap already in flight).
+                if (tracks.isNotEmpty()) {
+                    streamResolver.prefetch(tracks.take(5).map { it.url })
                 }
             } catch (e: Exception) {
                 _uiState.update {

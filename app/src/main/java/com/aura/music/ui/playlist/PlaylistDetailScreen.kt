@@ -1,5 +1,7 @@
 package com.aura.music.ui.playlist
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -22,18 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aura.music.domain.repository.LibrarySortMode
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraEmptyState
 import com.aura.music.ui.components.AuraSearchField
 import com.aura.music.ui.components.AuraToast
@@ -98,34 +91,36 @@ fun PlaylistDetailScreen(
         viewModel.close.collect { onBack() }
     }
 
+    // Lazy list state: the track list below is lazy (only on-screen rows
+    // compose), the header controls stay pinned above it.
+    val listState = rememberLazyListState()
+
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(bottom = AuraSpacing.BottomListPadding)
         ) {
             AuraTopBar(
                 title = state.playlist?.name ?: "Playlist",
                 subtitle = if (state.loading) "" else listOfNotNull(
                     "${state.allTracks.size} tracks",
-                    if (state.offlineCount > 0) "$state.offlineCount offline" else null,
+                    if (state.offlineCount > 0) "${state.offlineCount} offline" else null,
                     if (state.streamCount > 0) "$state.streamCount stream" else null
                 ).joinToString(" • "),
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = { showRename = true }) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = AppIcons.Edit,
                             contentDescription = "Rename playlist",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            imageVector = AppIcons.Delete,
                             contentDescription = "Delete playlist",
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -163,7 +158,7 @@ fun PlaylistDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Shuffle,
+                            imageVector = AppIcons.Shuffle,
                             contentDescription = null,
                             tint = if (state.tracks.isNotEmpty()) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -197,7 +192,7 @@ fun PlaylistDetailScreen(
                     Spacer(modifier = Modifier.width(AuraSpacing.Xs))
                     IconButton(onClick = { showAddTracks = true }) {
                         Icon(
-                            imageVector = Icons.Default.LibraryAdd,
+                            imageVector = AppIcons.LibraryAdd,
                             contentDescription = "Add tracks to playlist",
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -205,7 +200,7 @@ fun PlaylistDetailScreen(
                     Box {
                         IconButton(onClick = { sortMenuOpen = true }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                imageVector = AppIcons.Sort,
                                 contentDescription = "Sort: ${state.sortMode.label}",
                                 tint = if (state.sortMode == LibrarySortMode.RECENT) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -228,7 +223,7 @@ fun PlaylistDetailScreen(
                                     leadingIcon = if (mode == state.sortMode) {
                                         {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = AppIcons.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
@@ -266,7 +261,7 @@ fun PlaylistDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.QueueMusic,
+                            imageVector = AppIcons.QueueMusic,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
@@ -281,33 +276,49 @@ fun PlaylistDetailScreen(
                 }
 
                 // ---- Track list (order preserved: playback follows it) ----
-                if (state.tracks.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = AuraSpacing.Xxl),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        when {
-                            state.allTracks.isEmpty() -> AuraEmptyState(
-                                icon = Icons.Default.QueueMusic,
-                                title = "Empty playlist",
-                                subtitle = "Add tracks from your library",
-                                actionLabel = "Add tracks",
-                                onAction = { showAddTracks = true }
-                            )
-                            else -> AuraEmptyState(
-                                icon = Icons.Default.Search,
-                                title = "No matches",
-                                subtitle = "Tags or search hide every track",
-                                actionLabel = "Clear filters",
-                                onAction = { viewModel.clearFilters() }
-                            )
+                // Lazy: previously a verticalScroll Column composed *every*
+                // row (menus and all) up front, so opening a long playlist
+                // hitched before the first frame. Now only visible rows
+                // compose, and the header above stays put while scrolling.
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = AuraSpacing.BottomListPadding)
+                ) {
+                    if (state.tracks.isEmpty()) {
+                        item(key = "empty") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = AuraSpacing.Xxl),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    state.allTracks.isEmpty() -> AuraEmptyState(
+                                        icon = AppIcons.QueueMusic,
+                                        title = "Empty playlist",
+                                        subtitle = "Add tracks from your library",
+                                        actionLabel = "Add tracks",
+                                        onAction = { showAddTracks = true }
+                                    )
+                                    else -> AuraEmptyState(
+                                        icon = AppIcons.Search,
+                                        title = "No matches",
+                                        subtitle = "Tags or search hide every track",
+                                        actionLabel = "Clear filters",
+                                        onAction = { viewModel.clearFilters() }
+                                    )
+                                }
+                            }
                         }
-                    }
-                } else {
-                    Column {
-                        state.tracks.forEachIndexed { index, track ->
+                    } else {
+                        itemsIndexed(
+                            items = state.tracks,
+                            key = { _, track -> track.url },
+                            contentType = { _, _ -> "unified" }
+                        ) { index, track ->
                             UnifiedTrackRow(
                                 item = track,
                                 isPlaying = currentTrackUrl == track.url,

@@ -61,7 +61,7 @@ Anyone who wants a private, on-device music vault on Android: paste links, curat
 | 21 | Recommendation engine | On-device taste model: replays, obsessions, skip/artist signals → ranked radio picks |
 | 22 | Infinite radio | Top-hits/For-You/search taps start radio; playlists continue with recommendations at their dead end — playback never terminates |
 | 23 | Library playlist controls | Shuffle play (filter-aware) + Spice-up switch pre-queueing engine picks |
-| 24 | Swipeable mini player | Follow-the-finger drag with tilt, skip hints, fly-out page-turn animation |
+| 24 | Swipeable mini player | Straight follow-the-finger horizontal drag (no rotation), skip hints, fly-out page-turn animation |
 
 Current screenshots live in `docs/screenshots/` and are shown in `README.md`.
 

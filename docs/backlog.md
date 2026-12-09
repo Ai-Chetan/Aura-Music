@@ -27,7 +27,7 @@
 - On-device recommendation engine: recency-weighted taste score over vault/Saved/streamed plays, skip tracking (per track + per artist), obsession seeds, related-graph expansion, artist affinity
 - Infinite radio playback: Top-hits/For-You/search taps become radio sessions (never the tapped list in order); playlists continue with radio at their dead end; every track change re-arms pick discovery
 - Library playlist controls: Shuffle play (both tabs, filter-aware) + Spice-up switch that pre-queues engine picks behind the playing playlist
-- Swipeable mini player card: card follows the finger with tilt, edge skip hints, fly-out + slide-in page-turn transition
+- Swipeable mini player card: card follows the finger in a straight horizontal line (no rotation), edge skip hints, fly-out + slide-in page-turn transition
 - Data-usage gate (`NetworkGate`) gating all streaming actions by user preference
 
 ## Should-have (next)

@@ -1,5 +1,7 @@
 package com.aura.music.ui.library
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -9,6 +11,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,23 +32,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -54,7 +47,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -66,7 +58,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +78,6 @@ import com.aura.music.domain.repository.LibrarySegment
 import com.aura.music.domain.repository.LibrarySortMode
 import com.aura.music.domain.repository.PlaylistImportState
 import com.aura.music.domain.repository.StarterBatchStatus
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraEmptyState
 import com.aura.music.ui.components.AuraSearchField
 import com.aura.music.ui.components.AuraToast
@@ -132,13 +125,6 @@ fun LibraryScreen(
     var showManageTags by rememberSaveable { mutableStateOf(false) }
     var showNewPlaylist by rememberSaveable { mutableStateOf(false) }
 
-    // Delayed list entrance: lets the splash own the cold-start frames,
-    // then the list glides in and is settled before the splash expands.
-    var listVisible by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        listVisible = true
-    }
-
     val listState = rememberLazyListState()
     // A new sort order reshuffles everything — jump back to the top so the
     // first track of the new order is visible without manual scrolling.
@@ -164,25 +150,36 @@ fun LibraryScreen(
         }
     }
 
-    // Warm stream URLs for visible bookmark rows as the list settles.
-    LaunchedEffect(state.tracks) {
-        viewModel.prefetchStreams(
-            state.tracks.filterNot { it.isOffline }.map { it.url }
-        )
+    // Warm stream URLs for the rows actually on screen (plus a small
+    // look-ahead), debounced while scrolling settles. Previously every
+    // tracks emission re-prefetched the first 8 streaming rows regardless
+    // of what was visible — wasted extraction slots the tapped song then
+    // queued behind. The resolver dedupes/caps, so this stays cheap.
+    val tracksNow by rememberUpdatedState(state.tracks)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.map { it.index }
+        }.collect { visibleIndices ->
+            if (visibleIndices.isEmpty()) return@collect
+            val tracks = tracksNow
+            val urls = visibleIndices.asSequence()
+                .flatMap { index -> sequenceOf(index, index + 1, index + 2) }
+                .mapNotNull { tracks.getOrNull(it) }
+                .filter { !it.isOffline }
+                .map { it.url }
+                .distinct()
+                .toList()
+            if (urls.isNotEmpty()) viewModel.prefetchStreams(urls)
+        }
     }
 
+    // No inner Scaffold (the shell's Scaffold already applies insets and
+    // bottom-bar padding): the toast host is just an aligned overlay here.
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
-
-        Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            snackbarHost = { AuraToast(toast) }
-        ) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .windowInsetsPadding(WindowInsets.statusBars)
             ) {
                 AuraTopBar(
                     title = "Your Music Library",
@@ -193,7 +190,7 @@ fun LibraryScreen(
                             modifier = Modifier.tourAnchor(TourAnchors.LIB_ADD)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = AppIcons.Add,
                                 contentDescription = "Search music",
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -201,7 +198,7 @@ fun LibraryScreen(
                         Box {
                             IconButton(onClick = { sortMenuOpen = true }) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    imageVector = AppIcons.Sort,
                                     contentDescription = "Sort: ${state.sortMode.label}",
                                     tint = if (state.sortMode == LibrarySortMode.RECENT) {
                                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -224,7 +221,7 @@ fun LibraryScreen(
                                         leadingIcon = if (mode == state.sortMode) {
                                             {
                                                 Icon(
-                                                    imageVector = Icons.Default.Check,
+                                                    imageVector = AppIcons.Check,
                                                     contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
@@ -345,7 +342,7 @@ fun LibraryScreen(
                         when {
                             state.isLoading && !state.hasActiveFilters -> ShimmerList(rows = 6)
                             state.hasActiveFilters -> AuraEmptyState(
-                                icon = Icons.Default.Search,
+                                icon = AppIcons.Search,
                                 title = "No matches",
                                 subtitle = "Try a different search or tags",
                                 actionLabel = "Clear",
@@ -357,7 +354,7 @@ fun LibraryScreen(
                             )
                             state.segment == LibrarySegment.OFFLINE && state.offlineCount == 0 ->
                                 AuraEmptyState(
-                                    icon = Icons.Default.CloudDownload,
+                                    icon = AppIcons.CloudDownload,
                                     title = "Nothing offline yet",
                                     subtitle = "Download from Search or Saved for offline play",
                                     actionLabel = "Find music",
@@ -365,14 +362,14 @@ fun LibraryScreen(
                                 )
                             state.segment == LibrarySegment.SAVED && state.savedOnlyCount == 0 ->
                                 AuraEmptyState(
-                                    icon = Icons.Default.BookmarkBorder,
+                                    icon = AppIcons.BookmarkBorder,
                                     title = "No saved tracks",
                                     subtitle = "Save from Search — no download needed",
                                     actionLabel = "Search",
                                     onAction = onDiscoverClick ?: onAddSongClick
                                 )
                             else -> AuraEmptyState(
-                                icon = Icons.Default.LibraryMusic,
+                                icon = AppIcons.LibraryMusic,
                                 title = "Vault empty",
                                 subtitle = "Add your first track",
                                 actionLabel = "Download",
@@ -381,30 +378,29 @@ fun LibraryScreen(
                         }
                     }
                 } else {
-                    AnimatedVisibility(
-                        visible = listVisible,
-                        modifier = Modifier.weight(1f),
-                        enter = fadeIn(animationSpec = tween(450)) +
-                            slideInVertically(animationSpec = tween(450)) { it / 12 }
+                    // No entrance animation: on every (re)entry the list
+                    // used to fade/slide for 450ms, which read as the page
+                    // lagging behind the tap. The list is simply *there* —
+                    // the nav fade already carries the transition.
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(
+                            top = AuraSpacing.Xs,
+                            bottom = AuraSpacing.BottomListPadding
+                        )
                     ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                top = AuraSpacing.Xs,
-                                bottom = AuraSpacing.BottomListPadding
-                            )
-                        ) {
-                            items(
-                                items = state.tracks,
-                                key = { it.url },
-                                contentType = { "unified" }
-                            ) { item ->
-                                val index = state.tracks.indexOfFirst { it.url == item.url }
+                        itemsIndexed(
+                            items = state.tracks,
+                            key = { _, item -> item.url },
+                            contentType = { _, _ -> "unified" }
+                        ) { index, item ->
                                 // The tour highlights the first row when explaining
                                 // tap-to-play / long-press / swipe-to-queue.
                                 val rowModifier =
-                                    if (item.url == state.tracks.firstOrNull()?.url) {
+                                    if (index == 0) {
                                         Modifier.tourAnchor(TourAnchors.LIB_LIST)
                                     } else Modifier
                                 val density = LocalDensity.current
@@ -475,9 +471,8 @@ fun LibraryScreen(
                             }
                         }
                     }
-                }
             }
-        }
+        AuraToast(message = toast, modifier = Modifier.align(Alignment.BottomCenter))
 
         if (showNewPlaylist) {
             NewPlaylistDialog(
@@ -556,7 +551,7 @@ private fun PlaylistsRail(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.QueueMusic,
+                    imageVector = AppIcons.QueueMusic,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
@@ -583,7 +578,7 @@ private fun PlaylistsRail(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = AppIcons.Add,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
@@ -755,7 +750,7 @@ private fun LibraryControlsRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Shuffle,
+                imageVector = AppIcons.Shuffle,
                 contentDescription = null,
                 tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -800,7 +795,7 @@ private fun QueueSwipeHint() {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Default.QueueMusic,
+                imageVector = AppIcons.QueueMusic,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
@@ -833,7 +828,7 @@ private fun StarterBatchCard(
         Column(modifier = Modifier.padding(AuraSpacing.Md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.CloudDownload,
+                    imageVector = AppIcons.CloudDownload,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
@@ -978,7 +973,7 @@ private fun DownloadsSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.CloudDownload,
+                    imageVector = AppIcons.CloudDownload,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
@@ -1003,7 +998,7 @@ private fun DownloadsSection(
                     }
                 }
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (expanded) "Collapse downloads" else "Expand downloads",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1052,7 +1047,7 @@ private fun DownloadsSection(
                                 }
                                 IconButton(onClick = { onCancel(playlist.workId) }) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = AppIcons.Close,
                                         contentDescription = "Cancel import",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1091,7 +1086,7 @@ private fun DownloadsSection(
                                 }
                                 IconButton(onClick = { onCancel(download.workId) }) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = AppIcons.Close,
                                         contentDescription = "Cancel download",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

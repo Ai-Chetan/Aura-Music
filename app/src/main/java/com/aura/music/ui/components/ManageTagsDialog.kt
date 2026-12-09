@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -148,7 +146,7 @@ private fun TagDeleteRow(
         }
         IconButton(onClick = onClick) {
             Icon(
-                imageVector = Icons.Default.DeleteOutline,
+                imageVector = AppIcons.DeleteOutline,
                 contentDescription = "Delete ${tag.name}",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )

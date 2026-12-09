@@ -1,5 +1,6 @@
 package com.aura.music.data.recommendations
 
+import androidx.compose.runtime.Immutable
 import com.aura.music.data.network.NetworkGate
 import com.aura.music.data.stream.StreamResolver
 import com.aura.music.domain.repository.ExtractionRepository
@@ -23,6 +24,7 @@ import kotlin.math.pow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Immutable
 data class Recommendations(
     val trending: List<YouTubeTrack> = emptyList(),
     val forYou: List<YouTubeTrack> = emptyList(),
@@ -100,18 +102,31 @@ class RecommendationsRepository @Inject constructor(
         _error.value = null
         try {
             val trending = TrackDedup.dedupe(extraction.getTrendingMusic(TRENDING_MAX))
-            val forYou = loadForYou(trendingKeys = trending.map { TrackDedup.keyOf(it) }.toSet())
+            // Publish trending immediately: one kiosk fetch. Home renders
+            // its hero chart at once instead of shimmering through the
+            // whole For-You pipeline (up to six related-graph extractions
+            // plus a possible search) just to show the first section.
             _data.value = Recommendations(
                 trending = trending,
-                forYou = forYou.tracks,
-                forYouSubtitle = forYou.subtitle,
+                forYou = _data.value.forYou,
+                forYouSubtitle = _data.value.forYouSubtitle,
                 fetchedAtMs = System.currentTimeMillis()
             )
             autoLoaded = true
             // Warm the top of the chart: taps start from buffering, not resolving.
             streamResolver.prefetch(trending.take(5).map { it.url })
+            // Let the first frame and first scroll settle before the
+            // heavier per-seed extraction fan-out competes with them.
+            kotlinx.coroutines.delay(FOR_YOU_SETTLE_MS)
+            val forYou = loadForYou(trendingKeys = trending.map { TrackDedup.keyOf(it) }.toSet())
+            _data.value = _data.value.copy(
+                forYou = forYou.tracks,
+                forYouSubtitle = forYou.subtitle
+            )
         } catch (e: Exception) {
-            _error.value = e.message ?: "Couldn't load."
+            if (_data.value.trending.isEmpty()) {
+                _error.value = e.message ?: "Couldn't load."
+            }
         } finally {
             _loading.value = false
         }
@@ -258,5 +273,7 @@ class RecommendationsRepository @Inject constructor(
         const val HALF_LIFE_DAYS = 2.0
         /** Max For-You picks contributed by a single seed's related graph. */
         const val PER_SEED_CAP = 5
+        /** Breathing room after trending lands before For-You extraction fans out. */
+        const val FOR_YOU_SETTLE_MS = 600L
     }
 }

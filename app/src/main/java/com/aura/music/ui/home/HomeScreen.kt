@@ -1,5 +1,10 @@
 package com.aura.music.ui.home
 
+import com.aura.music.ui.components.AppIcons
+
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,24 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -56,7 +49,6 @@ import com.aura.music.announcements.AnnouncementCard
 import com.aura.music.announcements.AnnouncementViewModel
 import com.aura.music.announcements.NoticeReply
 import com.aura.music.announcements.DAY
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraEmptyState
 import com.aura.music.ui.components.AuraToast
 import com.aura.music.ui.components.GatePlaceholder
@@ -143,19 +135,15 @@ fun HomeScreen(
         }
     }
 
+    // No inner Scaffold (the shell's Scaffold already applies insets and
+    // bottom-bar padding): the toast host is just an aligned overlay here.
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
-        Scaffold(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            snackbarHost = { AuraToast(toast) }
-        ) { innerPadding ->
             PullToRefreshBox(
                 isRefreshing = state.isLoadingDynamic,
                 onRefresh = viewModel::refresh,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .windowInsetsPadding(WindowInsets.statusBars)
             ) {
                 LazyColumn(
                     state = listState,
@@ -218,7 +206,7 @@ fun HomeScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AuraEmptyState(
-                                        icon = Icons.Default.Whatshot,
+                                        icon = AppIcons.Whatshot,
                                         title = "Nothing trending right now",
                                         subtitle = "Check back in a bit.",
                                         actionLabel = "Retry",
@@ -227,7 +215,7 @@ fun HomeScreen(
                                 }
                             } else {
                                 GatePlaceholder(
-                                    icon = Icons.Default.CloudOff,
+                                    icon = AppIcons.CloudOff,
                                     title = "Top hits need data",
                                     subtitle = gate.reason?.message()
                                         ?: "Connect to see what's hot.",
@@ -331,7 +319,7 @@ fun HomeScreen(
                 }
                 }
             }
-        }
+        AuraToast(message = toast, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -350,7 +338,7 @@ private fun HitMenu(
     Box(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = AppIcons.MoreVert,
                 contentDescription = "More options",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -362,7 +350,7 @@ private fun HitMenu(
             DropdownMenuItem(
                 text = { Text("Play") },
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null)
+                    Icon(imageVector = AppIcons.PlayArrow, contentDescription = null)
                 },
                 onClick = {
                     expanded = false
@@ -373,7 +361,7 @@ private fun HitMenu(
                 text = { Text(if (isQueued) "Downloading…" else "Download offline") },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.CloudDownload,
+                        imageVector = AppIcons.CloudDownload,
                         contentDescription = null
                     )
                 },
@@ -386,7 +374,7 @@ private fun HitMenu(
             DropdownMenuItem(
                 text = { Text("Add to queue") },
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.PlaylistAdd, contentDescription = null)
+                    Icon(imageVector = AppIcons.PlaylistAdd, contentDescription = null)
                 },
                 onClick = {
                     expanded = false
@@ -396,7 +384,7 @@ private fun HitMenu(
             DropdownMenuItem(
                 text = { Text("Play next") },
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.QueueMusic, contentDescription = null)
+                    Icon(imageVector = AppIcons.QueueMusic, contentDescription = null)
                 },
                 onClick = {
                     expanded = false
@@ -440,7 +428,7 @@ private fun HomeHeader(
         )
         IconButton(onClick = onOpenSettings) {
             Icon(
-                imageVector = Icons.Default.Settings,
+                imageVector = AppIcons.Settings,
                 contentDescription = "Settings",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -1,5 +1,7 @@
 package com.aura.music.ui.backup
 
+import com.aura.music.ui.components.AppIcons
+
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,13 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,7 +54,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import com.aura.music.ui.components.AmbientBackground
 import com.aura.music.ui.components.AuraTopBar
 import com.aura.music.ui.components.GlassCard
 import com.aura.music.ui.components.TagChip
@@ -128,7 +122,6 @@ fun BackupScreen(
         else songs.isNotEmpty() || savedTracks.isNotEmpty() || playlists.isNotEmpty() || tags.isNotEmpty()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground()
 
         Column(
             modifier = Modifier
@@ -156,7 +149,7 @@ fun BackupScreen(
                 Column(modifier = Modifier.padding(AuraSpacing.Md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Upload,
+                            imageVector = AppIcons.Upload,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -310,7 +303,7 @@ fun BackupScreen(
                             shape = RoundedCornerShape(AuraRadius.Md)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Download,
+                                imageVector = AppIcons.Download,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(AuraSpacing.Xs))
@@ -324,7 +317,7 @@ fun BackupScreen(
                             contentPadding = PaddingValues(horizontal = AuraSpacing.Md)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Share,
+                                imageVector = AppIcons.Share,
                                 contentDescription = "Share"
                             )
                             Spacer(modifier = Modifier.width(AuraSpacing.Xs))
@@ -365,7 +358,7 @@ fun BackupScreen(
                 Column(modifier = Modifier.padding(AuraSpacing.Md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.FolderOpen,
+                            imageVector = AppIcons.FolderOpen,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -487,7 +480,7 @@ fun BackupScreen(
                         Spacer(modifier = Modifier.height(AuraSpacing.Sm))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = AppIcons.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -537,7 +530,7 @@ fun BackupScreen(
                         Spacer(modifier = Modifier.height(AuraSpacing.Xs))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Default.Error,
+                                imageVector = AppIcons.Error,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(16.dp)

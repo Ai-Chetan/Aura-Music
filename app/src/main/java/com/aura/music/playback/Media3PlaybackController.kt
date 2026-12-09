@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 @Singleton
 class Media3PlaybackController @Inject constructor(
@@ -42,7 +43,8 @@ class Media3PlaybackController @Inject constructor(
     private val songDao: SongDao,
     private val queueStateDao: QueueStateDao,
     private val savedTrackDao: SavedTrackDao,
-    private val listenStats: ListenStatsStore
+    private val listenStats: ListenStatsStore,
+    private val imageLoader: coil.ImageLoader
 ) : PlaybackController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -58,12 +60,20 @@ class Media3PlaybackController @Inject constructor(
     // Cache of songs currently in the queue, keyed by song ID.
     // LinkedHashMap so trimSongCache can evict insertion-oldest.
     private val songCache = LinkedHashMap<Long, SongEntity>()
+    // Last built queue list + the media-id sequence it came from. Player
+    // events fire constantly (play/pause/buffer/error) and each one used to
+    // rebuild the whole queue list — reused verbatim while the ids match.
+    private var cachedQueueIds: List<Long?> = emptyList()
+    private var cachedQueueSongs: List<SongEntity> = emptyList()
+    private var cachedQueueHasFallback = false
     // Queue play requests until the MediaController connects.
     private var pendingQueue: Pair<List<SongEntity>, Int>? = null
 
     companion object {
         /** Song-metadata cache cap (queue mapping only — audio bytes live in SimpleCache). */
         private const val SONG_CACHE_MAX = 400
+        /** Cold-start head start for the splash/first frame before the player connects. */
+        private const val CONNECT_DELAY_MS = 600L
     }
 
     @OptIn(UnstableApi::class)
@@ -101,7 +111,15 @@ class Media3PlaybackController @Inject constructor(
     }
 
     init {
-        connect()
+        // Deferred ~600ms: building the MediaController + PlaybackService
+        // (ExoPlayer, audio focus, cache) during the first composition
+        // competed with the splash's first frames. The splash covers this
+        // window; play requests tapped before connecting already queue
+        // via [pendingQueue], and session restore runs right after.
+        scope.launch {
+            delay(CONNECT_DELAY_MS)
+            connect()
+        }
     }
 
     private fun connect() {
@@ -189,10 +207,29 @@ class Media3PlaybackController @Inject constructor(
         // Never drop items here: the sheet's row indices must match the
         // player 1:1, otherwise remove/play/reorder hits the wrong song.
         // Cache misses (e.g. process restart) fall back to session metadata.
-        val queue = (0 until queueSize).mapNotNull { index ->
-            val mediaId = player.getMediaItemAt(index).mediaId.toLongOrNull()
-            mediaId?.let { songCache[it] }
-                ?: songFromMetadata(player, index, mediaId)
+        // The list itself is only rebuilt when the id sequence changes —
+        // play/pause/buffering events reuse the cached list untouched.
+        val ids = (0 until queueSize).map {
+            player.getMediaItemAt(it).mediaId.toLongOrNull()
+        }
+        val queue = if (ids == cachedQueueIds && !cachedQueueHasFallback &&
+            cachedQueueSongs.size == queueSize
+        ) {
+            cachedQueueSongs
+        } else {
+            var usedFallback = false
+            val rebuilt = mutableListOf<SongEntity>()
+            ids.forEachIndexed { index, mediaId ->
+                val song = mediaId?.let { songCache[it] } ?: run {
+                    usedFallback = true
+                    songFromMetadata(player, index, mediaId)
+                }
+                if (song != null) rebuilt += song
+            }
+            cachedQueueIds = ids
+            cachedQueueSongs = rebuilt
+            cachedQueueHasFallback = usedFallback
+            rebuilt
         }
 
         val currentIndex = player.currentMediaItemIndex
@@ -238,7 +275,9 @@ class Media3PlaybackController @Inject constructor(
         stopPositionUpdates()
         positionUpdateJob = scope.launch {
             while (isActive) {
-                delay(500)
+                // 250ms: seek bars glide instead of stepping twice a
+                // second. Only the two isolated progress readers recompose.
+                delay(250)
                 val player = controller ?: continue
                 _playbackState.value = _playbackState.value.copy(
                     positionMs = player.currentPosition,
@@ -280,24 +319,26 @@ class Media3PlaybackController @Inject constructor(
         )
     }
 
+    /**
+     * No disk I/O here: [playQueue] maps the *entire* list through this on
+     * the main thread, and a `File.exists()` per song (audio + artwork)
+     * turned every tap on a long queue into a burst of main-thread stat
+     * calls — the visible hitch before playback even started. Media3/Coil
+     * surface a missing file as a normal load error instead.
+     */
     private fun SongEntity.toMediaItem(): MediaItem {
-        val uri = try {
-            val f = java.io.File(localFilePath)
-            if (f.exists()) Uri.fromFile(f) else Uri.parse(localFilePath)
-        } catch (_: Exception) {
-            Uri.parse(localFilePath)
+        val uri = when {
+            localFilePath.startsWith("http") || localFilePath.startsWith("content://") ||
+                localFilePath.startsWith("file://") -> Uri.parse(localFilePath)
+            else -> Uri.fromFile(java.io.File(localFilePath))
         }
         // Artwork URI powers the notification + lock-screen cover art.
-        val artworkUri = try {
-            thumbnailPath?.let { path ->
-                when {
-                    path.startsWith("http") -> Uri.parse(path)
-                    java.io.File(path).exists() -> Uri.fromFile(java.io.File(path))
-                    else -> null
-                }
+        val artworkUri = thumbnailPath?.takeIf { it.isNotBlank() }?.let { path ->
+            when {
+                path.startsWith("http") || path.startsWith("content://") ||
+                    path.startsWith("file://") -> Uri.parse(path)
+                else -> Uri.fromFile(java.io.File(path))
             }
-        } catch (_: Exception) {
-            null
         }
         return MediaItem.Builder()
             .setMediaId(id.toString())
@@ -334,6 +375,9 @@ class Media3PlaybackController @Inject constructor(
         // Streaming queue: warm the next watch URLs so auto-advance doesn't
         // stall on resolution. Downloaded files need no prefetch.
         prefetchUpcoming(songs, startIndex)
+        // Warm the next covers at player size so a skip lands on artwork
+        // that's already decoded instead of a blank gradient flash.
+        songs.drop(safeIndex + 1).take(3).forEach(::preloadArtwork)
     }
 
     override fun playNext(song: SongEntity) {
@@ -349,6 +393,7 @@ class Media3PlaybackController @Inject constructor(
                 .coerceIn(0, player.mediaItemCount)
             player.addMediaItem(insertIndex, song.toMediaItem())
         }
+        preloadArtwork(song)
         updateState()
     }
 
@@ -358,6 +403,7 @@ class Media3PlaybackController @Inject constructor(
         trimSongCache()
 
         player.addMediaItem(song.toMediaItem())
+        preloadArtwork(song)
         updateState()
     }
 
@@ -488,6 +534,35 @@ class Media3PlaybackController @Inject constructor(
         while (toDrop-- > 0 && iterator.hasNext()) {
             iterator.next()
             iterator.remove()
+        }
+    }
+
+    /**
+     * Decode-warm one cover at the Now Playing art size (264dp) in the
+     * background. Coil keys its memory cache on (model, size), so when the
+     * skip lands the player finds the bitmap ready instead of flashing the
+     * placeholder gradient while a full-resolution thumbnail decodes.
+     */
+    private fun preloadArtwork(song: SongEntity) {
+        val path = song.thumbnailPath?.takeIf { it.isNotBlank() } ?: return
+        val model: Any = when {
+            path.startsWith("http") || path.startsWith("content://") -> path
+            else -> java.io.File(path)
+        }
+        // Rounded the same way AlbumArt computes its request size, so the
+        // warmed bitmap lands on the exact cache key the player asks for.
+        val px = (264 * context.resources.displayMetrics.density)
+            .roundToInt().coerceIn(360, 1200)
+        try {
+            imageLoader.enqueue(
+                coil.request.ImageRequest.Builder(context)
+                    .data(model)
+                    .size(px, px)
+                    .crossfade(false)
+                    .build()
+            )
+        } catch (_: Exception) {
+            // Preload is best-effort warm-up only.
         }
     }
 

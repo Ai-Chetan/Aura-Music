@@ -1,5 +1,7 @@
 package com.aura.music.ui.player
 
+import com.aura.music.ui.components.AppIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -23,23 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,11 +39,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,6 +63,11 @@ import com.aura.music.playback.PlaybackUiState
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -93,6 +83,7 @@ import com.aura.music.ui.theme.AuraSpacing
 import com.aura.music.ui.tour.TourAnchors
 import com.aura.music.ui.tour.tourAnchor
 import com.aura.music.util.formatDuration
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,11 +105,20 @@ fun NowPlayingScreen(
     val isSaved = song?.sourceUrl?.let { it in savedUrls } == true
 
     // Horizontal swipe on the artwork block changes the track: the art
-    // follows the finger, and releasing past the threshold skips.
+    // follows the finger in a straight horizontal line (no rotation), and
+    // releasing past the threshold flies it straight off that side while
+    // the incoming track slides straight in from the opposite side.
     // Swipe left → next, swipe right → previous (standard convention).
-    var trackDragX by remember { mutableFloatStateOf(0f) }
+    val trackDragX = remember { Animatable(0f) }
+    val swipeScope = rememberCoroutineScope()
+    // One drag job at a time (see MiniPlayer) — no coroutine pile-up per
+    // drag event during a fast swipe.
+    var dragJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun launchDrag(block: suspend () -> Unit) {
+        dragJob?.cancel()
+        dragJob = swipeScope.launch { block() }
+    }
     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
-    LaunchedEffect(song?.id) { trackDragX = 0f }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientBackground(animate = true)
@@ -136,7 +136,7 @@ fun NowPlayingScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = AppIcons.ArrowBack,
                     contentDescription = "Back"
                 )
             }
@@ -152,7 +152,7 @@ fun NowPlayingScreen(
                 modifier = Modifier.tourAnchor(TourAnchors.NP_QUEUE)
             ) {
                 Icon(
-                    imageVector = Icons.Default.QueueMusic,
+                    imageVector = AppIcons.QueueMusic,
                     contentDescription = "Queue",
                     tint = MaterialTheme.colorScheme.onBackground
                 )
@@ -160,7 +160,7 @@ fun NowPlayingScreen(
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
+                        imageVector = AppIcons.MoreVert,
                         contentDescription = "Song options",
                         tint = MaterialTheme.colorScheme.onBackground
                     )
@@ -174,8 +174,8 @@ fun NowPlayingScreen(
                             text = { Text(if (isSaved) "Remove from Saved" else "Save") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = if (isSaved) Icons.Default.Bookmark
-                                    else Icons.Default.BookmarkBorder,
+                                    imageVector = if (isSaved) AppIcons.Bookmark
+                                    else AppIcons.BookmarkBorder,
                                     contentDescription = null
                                 )
                             },
@@ -188,7 +188,7 @@ fun NowPlayingScreen(
                             text = { Text("Download offline") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.CloudDownload,
+                                    imageVector = AppIcons.CloudDownload,
                                     contentDescription = null
                                 )
                             },
@@ -202,7 +202,7 @@ fun NowPlayingScreen(
                             text = { Text("Delete download") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
+                                    imageVector = AppIcons.Delete,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error
                                 )
@@ -222,20 +222,71 @@ fun NowPlayingScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationX = trackDragX }
-                .pointerInput(swipeThresholdPx) {
+                // Straight sideways travel only — translationX, never a
+                // rotation, so the block slides flat instead of pivoting.
+                .graphicsLayer { translationX = trackDragX.value }
+                .pointerInput(swipeThresholdPx, song?.id) {
                     detectHorizontalDragGestures(
-                        onDragCancel = { trackDragX = 0f },
-                        onDragEnd = {
-                            when {
-                                trackDragX <= -swipeThresholdPx -> viewModel.skipToNext()
-                                trackDragX >= swipeThresholdPx -> viewModel.skipToPrevious()
+                        onDragCancel = {
+                            launchDrag {
+                                trackDragX.animateTo(
+                                    0f,
+                                    tween(180, easing = FastOutSlowInEasing)
+                                )
                             }
-                            trackDragX = 0f
+                        },
+                        onDragEnd = {
+                            // Far enough to clear the block off its side:
+                            // the centred content is at most this wide.
+                            val exitPx = size.width.toFloat()
+                                .takeIf { it > 0f } ?: (swipeThresholdPx * 4f)
+                            val x = trackDragX.value
+                            when {
+                                // Swipe left → next: skip *immediately* so
+                                // the audio switches as the block leaves,
+                                // then the new track glides in on a short
+                                // fixed tween (the old bouncy spring took
+                                // ~600ms to settle and read as lag).
+                                x <= -swipeThresholdPx -> launchDrag {
+                                    viewModel.skipToNext()
+                                    trackDragX.animateTo(
+                                        -exitPx,
+                                        tween(110, easing = FastOutLinearInEasing)
+                                    )
+                                    trackDragX.snapTo(exitPx)
+                                    trackDragX.animateTo(
+                                        0f,
+                                        tween(240, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                                // Swipe right → previous, mirrored.
+                                x >= swipeThresholdPx -> launchDrag {
+                                    viewModel.skipToPrevious()
+                                    trackDragX.animateTo(
+                                        exitPx,
+                                        tween(110, easing = FastOutLinearInEasing)
+                                    )
+                                    trackDragX.snapTo(-exitPx)
+                                    trackDragX.animateTo(
+                                        0f,
+                                        tween(240, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                                // Short swipe: glide straight back to rest.
+                                else -> launchDrag {
+                                    trackDragX.animateTo(
+                                        0f,
+                                        tween(180, easing = FastOutSlowInEasing)
+                                    )
+                                }
+                            }
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            if (song != null) trackDragX += dragAmount
+                            if (song != null) {
+                                val target = trackDragX.value + dragAmount
+                                launchDrag { trackDragX.snapTo(target) }
+                            }
                         }
                     )
                 },
@@ -245,7 +296,9 @@ fun NowPlayingScreen(
             thumbnailPath = song?.thumbnailPath,
             contentDescription = song?.title,
             size = 264.dp,
-            cornerRadius = AuraRadius.Xl
+            cornerRadius = AuraRadius.Xl,
+            elevated = true,
+            crossfadeMs = 200
         )
 
         Spacer(modifier = Modifier.height(AuraSpacing.Md))
@@ -257,6 +310,10 @@ fun NowPlayingScreen(
 
         AnimatedContent(
             targetState = song?.title ?: "Nothing playing",
+            transitionSpec = {
+                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(120, easing = FastOutSlowInEasing))
+            },
             label = "trackTitle"
         ) { title ->
             Text(
@@ -325,7 +382,7 @@ fun NowPlayingScreen(
                 onClick = { viewModel.setShuffleEnabled(!state.shuffleEnabled) }
             ) {
                 Icon(
-                    imageVector = Icons.Default.Shuffle,
+                    imageVector = AppIcons.Shuffle,
                     contentDescription = "Shuffle",
                     tint = if (state.shuffleEnabled) {
                         MaterialTheme.colorScheme.primary
@@ -337,7 +394,7 @@ fun NowPlayingScreen(
 
             IconButton(onClick = { viewModel.skipToPrevious() }) {
                 Icon(
-                    imageVector = Icons.Default.SkipPrevious,
+                    imageVector = AppIcons.SkipPrevious,
                     contentDescription = "Previous",
                     modifier = Modifier.size(36.dp),
                     tint = MaterialTheme.colorScheme.onSurface
@@ -354,14 +411,17 @@ fun NowPlayingScreen(
             ) {
                 AnimatedContent(
                     targetState = state.isPlaying,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        fadeIn(tween(140, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(100, easing = FastOutSlowInEasing))
+                    },
                     label = "playPause"
                 ) { playing ->
                     Icon(
                         imageVector = if (playing) {
-                            Icons.Default.Pause
+                            AppIcons.Pause
                         } else {
-                            Icons.Default.PlayArrow
+                            AppIcons.PlayArrow
                         },
                         contentDescription = if (playing) "Pause" else "Play",
                         modifier = Modifier.size(36.dp),
@@ -372,7 +432,7 @@ fun NowPlayingScreen(
 
             IconButton(onClick = { viewModel.skipToNext() }) {
                 Icon(
-                    imageVector = Icons.Default.SkipNext,
+                    imageVector = AppIcons.SkipNext,
                     contentDescription = "Next",
                     modifier = Modifier.size(36.dp),
                     tint = MaterialTheme.colorScheme.onSurface
@@ -382,9 +442,9 @@ fun NowPlayingScreen(
             IconButton(onClick = { viewModel.cycleRepeatMode() }) {
                 Icon(
                     imageVector = if (state.repeatMode == RepeatMode.ONE) {
-                        Icons.Default.RepeatOne
+                        AppIcons.RepeatOne
                     } else {
-                        Icons.Default.Repeat
+                        AppIcons.Repeat
                     },
                     contentDescription = "Repeat",
                     tint = if (state.repeatMode != RepeatMode.OFF) {
@@ -499,10 +559,28 @@ private fun ProgressSection(
         playback.map { it.positionMs to it.durationMs }
     }.collectAsStateWithLifecycle(initialValue = 0L to 0L)
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    // Previous tick's target, held outside snapshot state (plain array box)
+    // so comparing against it never schedules a recomposition.
+    val lastFractionRef = remember { floatArrayOf(0f) }
 
     val (positionMs, durationMs) = progress
-    val shownFraction = dragFraction
-        ?: if (durationMs > 0) positionMs.toFloat() / durationMs.toFloat() else 0f
+    val targetFraction = if (durationMs > 0) {
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    // Glide between the 250ms position ticks instead of stepping: the
+    // thumb/value tween linearly to each new target, but a big jump
+    // (seek / track change) snaps instantly rather than sweeping across.
+    val glideFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (kotlin.math.abs(targetFraction - lastFractionRef[0]) > 0.03f) {
+            tween(0)
+        } else {
+            tween(260, easing = androidx.compose.animation.core.LinearEasing)
+        },
+        label = "progressGlide"
+    )
+    lastFractionRef[0] = targetFraction
+    val shownFraction = dragFraction ?: glideFraction
 
     Slider(
         value = shownFraction,
@@ -567,6 +645,19 @@ private fun QueueSheetList(
             ?.index
     }
 
+    // Keys precomputed once per queue: id + occurrence (stable identity
+    // across drags/reorders, distinct when the same song is queued twice).
+    // The previous per-item `subList(0, index).count` made key computation
+    // O(n²) on every sheet recomposition.
+    val rowKeys = remember(queue) {
+        val seen = HashMap<Long, Int>()
+        queue.map { item ->
+            val occurrence = seen.getOrDefault(item.id, 0)
+            seen[item.id] = occurrence + 1
+            "${item.id}_$occurrence"
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -574,13 +665,7 @@ private fun QueueSheetList(
     ) {
         itemsIndexed(
             items = queue,
-            // Key = id + occurrence: stable identity across drags/reorders
-            // (unique for distinct items) while still distinct when the same
-            // vault song is queued twice — a bare id key would crash LazyColumn.
-            key = { index, item ->
-                val occurrence = queue.subList(0, index).count { it.id == item.id }
-                "${item.id}_$occurrence"
-            },
+            key = { index, _ -> rowKeys[index] },
             contentType = { _, _ -> "queue-row" }
         ) { index, item ->
             val isCurrent = index == currentIndex
@@ -657,7 +742,7 @@ private fun QueueSheetList(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.DragHandle,
+                    imageVector = AppIcons.DragHandle,
                     contentDescription = "Drag to reorder",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier.size(20.dp)
@@ -702,7 +787,7 @@ private fun QueueSheetList(
                 )
                 IconButton(onClick = { onRemove(index) }) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = "Remove from queue",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )

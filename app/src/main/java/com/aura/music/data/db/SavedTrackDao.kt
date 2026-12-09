@@ -16,6 +16,13 @@ interface SavedTrackDao {
     @Query("SELECT * FROM saved_tracks ORDER BY dateSaved DESC")
     fun observeAllWithTags(): Flow<List<SavedTrackWithTags>>
 
+    /** URL-only projection for saved-state checks (no entity hydration). */
+    @Query("SELECT url FROM saved_tracks")
+    fun observeAllUrls(): Flow<List<String>>
+
+    @Query("SELECT * FROM saved_tracks WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT :limit")
+    fun getRecentlyPlayed(limit: Int): Flow<List<SavedTrackEntity>>
+
     @Query("SELECT * FROM saved_tracks WHERE url = :url LIMIT 1")
     suspend fun getByUrl(url: String): SavedTrackEntity?
 

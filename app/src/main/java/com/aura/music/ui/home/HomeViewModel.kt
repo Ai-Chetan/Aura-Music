@@ -1,5 +1,6 @@
 package com.aura.music.ui.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aura.music.data.db.SavedTrackEntity
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class HomeUiState(
     val trending: List<YouTubeTrack> = emptyList(),
     val forYou: List<YouTubeTrack> = emptyList(),
@@ -100,7 +102,10 @@ class HomeViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        // Eagerly: Home is the start destination whose ViewModel outlives
+        // every tab switch — keep its (cheap, already-in-memory) flows hot
+        // so coming back renders instantly instead of re-subscribing.
+        started = SharingStarted.Eagerly,
         initialValue = HomeUiState()
     )
 
@@ -109,15 +114,16 @@ class HomeViewModel @Inject constructor(
     /** Recently played across BOTH collections — downloads and Saved — most recent first. */
     val recent: StateFlow<List<ContinueItem>> = combine(
         songRepository.observeRecentlyPlayed(10),
-        savedTrackRepository.observeSavedTracks()
+        // Lean SQL-side recency (was: load every bookmark, filter in memory).
+        savedTrackRepository.observeRecentlyPlayed(10)
     ) { songs, saved ->
         (
             songs.map { ContinueItem.Vault(it) } +
-                saved.filter { it.lastPlayedAt != null }.map { ContinueItem.Saved(it) }
+                saved.map { ContinueItem.Saved(it) }
             )
             .sortedByDescending { it.lastPlayedAt ?: 0L }
             .take(10)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -125,7 +131,7 @@ class HomeViewModel @Inject constructor(
     /** Watch URLs bookmarked into Saved — drives save/unsave menu state. */
     val savedUrls: StateFlow<Set<String>> =
         savedTrackRepository.observeSavedUrls()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Watch URLs with a download already enqueued — drives the menu's "downloading" state. */
     private val _queuedDownloadUrls = MutableStateFlow<Set<String>>(emptySet())

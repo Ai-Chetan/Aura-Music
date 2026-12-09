@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
 /**
  * Cold-start intro: AURA shines (shimmer sweep) and expands
  * (scale 0.75 → 1) then hands off to the library.
- * Auto-dismisses after ~1.5s; tap skips. Cheap tweens only.
+ * Auto-dismisses after ~1s; tap skips. Cheap tweens only. The app behind
+ * this layer is already composed and loading, so the splash is purely
+ * cosmetic — it must never gate perceived startup time.
  */
 @Composable
 fun AuraSplash(
@@ -57,11 +59,11 @@ fun AuraSplash(
             scale.animateTo(
                 2.6f,
                 keyframes {
-                    durationMillis = 1650
+                    durationMillis = 980
                     0.75f at 0
-                    1f at 400 with FastOutSlowInEasing
-                    1f at 800 // hold — same value, true plateau
-                    2.6f at 1650 with LinearEasing // one smooth zoom out
+                    1f at 240 with FastOutSlowInEasing
+                    1f at 460 // hold — same value, true plateau
+                    2.6f at 980 with LinearEasing // one smooth zoom out
                 }
             )
         }
@@ -69,20 +71,20 @@ fun AuraSplash(
             alpha.animateTo(
                 0f,
                 keyframes {
-                    durationMillis = 1650
+                    durationMillis = 980
                     0f at 0
-                    1f at 250
-                    1f at 1050 // fully visible through hold + zoom start
-                    0f at 1650 with LinearEasing // faded before fully out
+                    1f at 160
+                    1f at 620 // fully visible through hold + zoom start
+                    0f at 980 with LinearEasing // faded before fully out
                 }
             )
         }
         launch {
-            kotlinx.coroutines.delay(120)
-            sweep.animateTo(1200f, tween(850, easing = LinearEasing))
+            kotlinx.coroutines.delay(80)
+            sweep.animateTo(1200f, tween(520, easing = LinearEasing))
         }
         launch {
-            kotlinx.coroutines.delay(1700)
+            kotlinx.coroutines.delay(1020)
             onDone()
         }
     }

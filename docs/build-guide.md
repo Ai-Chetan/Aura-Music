@@ -144,7 +144,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 - **`RecommendationEngine`** (`data/recommendations/`): recency-weighted obsession seeds (≈2-day half-life, replay-scaled, skip-damped) over vault + Saved + streams; parallel related-graph expansion of the currently playing track and top seeds; candidate scoring with graph proximity, artist affinity (replayed up, skip-heavy silenced), and jitter; owned replays compete as vault picks (offline, no resolve); cached For-You/trending fallbacks so radio never goes silent.
 - **`UpNextManager` sessions**: *playlist* (Saved/Downloads/continue-listening — order first, radio at the dead end) vs *radio* (Top hits/For You/search — engine fills everything). Radio exhaustion re-arms on every track change; repeat modes still loop natively.
 - **Library controls**: Shuffle play per tab (filter-aware) and the Spice-up switch (pre-queue engine picks behind the playing playlist; playlist order always wins). Spice-up moved out of the queue sheet per UX decision.
-- **Swipeable mini player**: card follows the finger with tilt, skip hints fade in on the revealed edges, committed swipes fly out and the next track slides back in.
+- **Swipeable mini player**: card follows the finger in a straight horizontal line (no rotation/tilt), skip hints fade in on the revealed edges, committed swipes fly straight out to the side and the next track slides straight back in from the opposite side. Same straight fly-out on the Now Playing artwork swipe.
 
 **Done when**: tapping a top hit/search result starts an endless engine-driven queue; a Saved playlist continues with recommendations after its last song; skipping an artist measurably demotes it in later picks.
 

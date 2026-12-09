@@ -66,14 +66,17 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        // Fast-start tuning for streaming tracks: begin playback after ~1.5s
-        // is buffered, keep 10–30s ahead, and serve repeats/seeks from the
-        // disk cache. Local files are unaffected (already on disk).
+        // Fast-start tuning for streaming tracks: begin playback after
+        // ~0.8s is buffered (1.5s made every stream tap feel like a deliberate
+        // pause before sound; the after-rebuffer threshold stays
+        // conservative so a slow network doesn't yo-yo), keep 10–30s ahead,
+        // and serve repeats/seeks from the disk cache. Local files are
+        // unaffected (already on disk).
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs */ 10_000,
                 /* maxBufferMs */ 30_000,
-                /* bufferForPlaybackMs */ 1_500,
+                /* bufferForPlaybackMs */ 800,
                 /* bufferForPlaybackAfterRebufferMs */ 2_500
             )
             .setPrioritizeTimeOverSizeThresholds(true)
@@ -191,7 +194,9 @@ class PlaybackService : MediaSessionService() {
         stopPositionSaving()
         positionSaveJob = serviceScope.launch {
             while (isActive) {
-                delay(5_000)
+                // Every 10s of playback (resume also snapshots on pause
+                // and on service teardown, so staleness is bounded there).
+                delay(10_000)
                 saveQueueState()
             }
         }

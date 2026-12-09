@@ -1,5 +1,6 @@
 package com.aura.music.data.stream
 
+import com.aura.music.data.db.SongEntity
 import com.aura.music.data.network.NetworkGate
 import com.aura.music.data.prefs.PlaybackPreferences
 import com.aura.music.data.recommendations.RadioPick
@@ -11,6 +12,8 @@ import com.aura.music.playback.PlaybackUiState
 import com.aura.music.playback.RepeatMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -84,7 +88,17 @@ class UpNextManager @Inject constructor(
 
     init {
         scope.launch {
-            controller.playbackState.collect { state -> maybeExtend(state) }
+            // maybeExtend only cares about track/queue/repeat changes —
+            // position ticks (4/sec while playing) were waking it for
+            // nothing. Distinct on exactly the fields it reads.
+            controller.playbackState
+                .distinctUntilChanged { old, new ->
+                    old.currentSong?.id == new.currentSong?.id &&
+                        old.queue.size == new.queue.size &&
+                        old.currentIndexInQueue == new.currentIndexInQueue &&
+                        old.repeatMode == new.repeatMode
+                }
+                .collect { state -> maybeExtend(state) }
         }
     }
 
@@ -104,20 +118,42 @@ class UpNextManager @Inject constructor(
         val g = generation
         val safeIndex = index.coerceIn(0, tracks.size - 1)
         fillJob = scope.launch {
+            // Resolve the streaming heads in parallel first (each is a
+            // 1–3s extraction; sequentially they delayed the prefill by
+            // up to ~9s), then append in list order. Offline items need
+            // no resolution and append as-is. Only stream resolves count
+            // against the prefill cap, so mixed lists still pre-warm.
+            val pending = mutableListOf<Pair<UnifiedTrack, Deferred<SongEntity?>?>>()
             var resolved = 0
             for (i in safeIndex + 1 until tracks.size) {
-                // Offline items cost nothing to append; only stream resolves
-                // count against the prefill cap so mixed lists still pre-warm.
                 if (resolved >= PREFILL || g != generation) break
-                try {
-                    if (appendToQueueEnd(tracks[i])) {
-                        resolved++
+                val track = tracks[i]
+                if (track.isOffline) {
+                    pending += track to null
+                } else {
+                    resolved++
+                    val deferred = async {
+                        try {
+                            transients.fromSaved(track.saved ?: return@async null)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null // One unresolvable video must not stop the queue.
+                        }
                     }
+                    pending += track to deferred
+                }
+            }
+            for ((track, deferred) in pending) {
+                if (g != generation) break
+                val song = try {
+                    deferred?.await() ?: track.song
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    // One unresolvable video must not stop the queue.
-                }
+                    null
+                } ?: continue
+                controller.addToQueueEnd(song)
             }
             // Warm whatever follows so later taps/skips stay instant.
             if (g == generation) {

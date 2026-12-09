@@ -5,6 +5,7 @@ import com.aura.music.domain.repository.ExtractedStreamInfo
 import com.aura.music.domain.repository.ExtractionRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -12,7 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,6 +30,11 @@ import javax.inject.Singleton
  * tab, search results); call [resolveFresh] at tap time. On good internet
  * the tap then skips resolution entirely and ExoPlayer starts buffering
  * the audio URL immediately, while its disk cache streams the rest.
+ *
+ * In-flight dedup: a tap that lands while a background prefetch of the same
+ * URL is still running *joins that job* instead of queueing a second
+ * extraction behind the gate — the wait is the remaining prefetch time,
+ * not a fresh 1–3s resolution stacked on top of it.
  */
 @Singleton
 class StreamResolver @Inject constructor(
@@ -39,14 +45,33 @@ class StreamResolver @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefetchPermits = Semaphore(PREFETCH_CONCURRENCY)
 
-    suspend fun resolveFresh(url: String): ExtractedStreamInfo =
-        withContext(Dispatchers.IO) {
-            cache.get(url)?.let { return@withContext it }
+    /** Resolutions currently running, by watch URL. */
+    private val inFlight = ConcurrentHashMap<String, Deferred<ExtractedStreamInfo>>()
+
+    suspend fun resolveFresh(url: String): ExtractedStreamInfo {
+        cache.get(url)?.let { return it }
+        inFlight[url]?.let { return it.await() }
+
+        // Single-flight: first caller starts the job, everyone else joins.
+        val created = scope.async {
+            cache.get(url)?.let { return@async it }
             gate.requireDynamicData()
             val info = extractionRepository.resolveStreamInfo(url)
             cache.put(url, info)
             info
         }
+        val existing = inFlight.putIfAbsent(url, created)
+        return if (existing != null) {
+            created.cancel()
+            existing.await()
+        } else {
+            try {
+                created.await()
+            } finally {
+                inFlight.remove(url, created)
+            }
+        }
+    }
 
     fun isCached(url: String): Boolean = cache.containsFresh(url)
 
@@ -55,7 +80,9 @@ class StreamResolver @Inject constructor(
         // Never spend data the user didn't approve: prefetch is invisible,
         // so it only runs when dynamic content is already allowed.
         if (!gate.isAllowedNow()) return null
-        val fresh = urls.filter { it.isNotBlank() && !cache.containsFresh(it) }
+        val fresh = urls.filter {
+            it.isNotBlank() && !cache.containsFresh(it) && !inFlight.containsKey(it)
+        }
             .distinct().take(MAX_PREFETCH)
         if (fresh.isEmpty()) return null
         return scope.launch {
