@@ -1,5 +1,7 @@
 package com.aura.music.domain.repository
 
+data class AudioVariant(val url: String, val bitrateKbps: Int, val codec: String)
+
 data class ExtractedStreamInfo(
     val title: String,
     val uploader: String?,
@@ -7,7 +9,8 @@ data class ExtractedStreamInfo(
     val thumbnailUrl: String?,
     val bestAudioStreamUrl: String,
     val bitrateKbps: Int,
-    val codec: String
+    val codec: String,
+    val alternateAudio: AudioVariant? = null
 ) {
     /** Short human label, e.g. "Opus 160k" / "AAC 128k". */
     val qualityLabel: String get() = "${codec.uppercase()} ${bitrateKbps}k"

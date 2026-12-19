@@ -91,6 +91,22 @@ class DynamicPolicyTest {
         assertEquals(1, opens.get())
     }
 
+    @Test fun extractorUsesDesktopDefaultAndExactlyOneRequestedAgent() {
+        val agents = mutableListOf<List<String>>()
+        val client = fakeTransport(OkHttpClient.Builder().addInterceptor { chain ->
+            agents += chain.request().headers("User-Agent")
+            chain.proceed(chain.request())
+        }.build())
+        val downloader = OkHttpDownloader(client, client, gate)
+        fun execute(headers: Map<String, List<String>>) {
+            downloader.execute(ExtractorRequest("GET", request.url.toString(), headers, null, null, false))
+        }
+        execute(emptyMap())
+        execute(mapOf("user-agent" to listOf("first", "extractor")))
+        assertFalse(agents.first().single().contains("Mobile"))
+        assertEquals(listOf("extractor"), agents.last())
+    }
+
     @Test fun optOutIsCellularOnly() {
         assertFalse(blocked.allowed)
         assertTrue(allowed.allowed)

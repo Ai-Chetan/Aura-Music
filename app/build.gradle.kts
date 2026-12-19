@@ -21,7 +21,7 @@ android {
         applicationId = "com.aura.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4 // Developer cards; v1.0.3 used 3.
+        versionCode = 5 // Developer cards; v1.0.4 used 4.
         versionName = providers.gradleProperty("auraReleaseVersionName").getOrElse("1.0.4-dev")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

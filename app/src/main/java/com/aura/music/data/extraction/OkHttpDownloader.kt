@@ -36,7 +36,7 @@ class OkHttpDownloader(
 
         val requestBuilder = okhttp3.Request.Builder()
             .url(url)
-            .addHeader("User-Agent", USER_AGENT)
+            .header("User-Agent", USER_AGENT)
 
         // GET/HEAD must not carry a body — passing an empty body breaks
         // NewPipe's player-response requests on some YouTube endpoints.
@@ -52,7 +52,11 @@ class OkHttpDownloader(
 
         headers.forEach { (headerName, headerValues) ->
             headerValues.forEach { headerValue ->
-                requestBuilder.addHeader(headerName, headerValue)
+                if (headerName.equals("User-Agent", ignoreCase = true)) {
+                    if (headerValue.isNotBlank()) requestBuilder.header(headerName, headerValue)
+                } else {
+                    requestBuilder.addHeader(headerName, headerValue)
+                }
             }
         }
 
@@ -89,8 +93,9 @@ class OkHttpDownloader(
     }
 
     companion object {
-        // Modern Chrome UA — YouTube throttles/blocks stale agents.
+        // NewPipe parses desktop HTML. A mobile fallback redirects /results to
+        // m.youtube.com, which doesn't have the expected ytInitialData layout.
         private const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
 }

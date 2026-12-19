@@ -5,6 +5,7 @@ import com.aura.music.domain.repository.ExtractedStreamInfo
 import com.aura.music.domain.repository.ExtractionRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,7 +54,7 @@ class StreamResolver @Inject constructor(
         inFlight[url]?.let { return it.await() }
 
         // Single-flight: first caller starts the job, everyone else joins.
-        val created = scope.async {
+        val created = scope.async(start = CoroutineStart.LAZY) {
             cache.get(url)?.let { return@async it }
             gate.requireDynamicData()
             val info = extractionRepository.resolveStreamInfo(url)
@@ -61,19 +62,43 @@ class StreamResolver @Inject constructor(
             info
         }
         val existing = inFlight.putIfAbsent(url, created)
-        return if (existing != null) {
+        if (existing != null) {
             created.cancel()
-            existing.await()
-        } else {
-            try {
-                created.await()
-            } finally {
-                inFlight.remove(url, created)
-            }
+            return existing.await()
         }
+        // A cancelled waiter doesn't own the shared extraction.
+        created.invokeOnCompletion { inFlight.remove(url, created) }
+        created.start()
+        return created.await()
     }
 
     fun isCached(url: String): Boolean = cache.containsFresh(url)
+
+    fun invalidate(url: String, failedAudioUrl: String) = cache.invalidate(url, failedAudioUrl)
+
+    /** Prefer a newly issued URL for HTTP failures and another codec for format failures. */
+    suspend fun recover(url: String, failedAudioUrl: String, failedCodec: String, changeCodec: Boolean): ExtractedStreamInfo? {
+        gate.requireDynamicData()
+        if (!changeCodec) invalidate(url, failedAudioUrl)
+        val info = resolveFresh(url)
+        gate.requireDynamicData()
+        if (info.bestAudioStreamUrl != failedAudioUrl && (!changeCodec || info.codec != failedCodec)) return info
+        val alternate = info.alternateAudio?.takeIf {
+            it.url != failedAudioUrl && (!changeCodec || it.codec != failedCodec)
+        }
+        if (alternate == null) {
+            invalidate(url, info.bestAudioStreamUrl)
+            return null
+        }
+        val replacement = info.copy(
+            bestAudioStreamUrl = alternate.url,
+            codec = alternate.codec,
+            bitrateKbps = alternate.bitrateKbps,
+            alternateAudio = null
+        )
+        cache.put(url, replacement)
+        return replacement
+    }
 
     /** Fire-and-forget warm-up; skipped silently when the gate is closed. */
     fun prefetch(urls: List<String>): Job? {

@@ -15,6 +15,7 @@ import com.aura.music.domain.repository.SavedTrackRepository
 import com.aura.music.domain.repository.SongRepository
 import com.aura.music.domain.repository.YouTubeTrack
 import com.aura.music.playback.PlaybackController
+import com.aura.music.playback.playRequestError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -208,7 +209,7 @@ class HomeViewModel @Inject constructor(
                 savedTrackRepository.recordPlay(track.url)
                 onPlaying()
             } catch (e: Exception) {
-                _messages.emit("Couldn't play this right now. Try again.")
+                _messages.emit(playRequestError(e))
             } finally {
                 _resolvingUrl.value = null
             }
@@ -318,7 +319,7 @@ class HomeViewModel @Inject constructor(
                 savedTrackRepository.recordPlay(track.url)
                 onPlaying()
             } catch (e: Exception) {
-                _messages.emit("Couldn't play this right now. Try again.")
+                _messages.emit(playRequestError(e))
             } finally {
                 _resolvingUrl.value = null
             }

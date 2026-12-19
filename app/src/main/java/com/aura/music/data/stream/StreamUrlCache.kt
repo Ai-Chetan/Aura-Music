@@ -1,6 +1,7 @@
 package com.aura.music.data.stream
 
 import com.aura.music.domain.repository.ExtractedStreamInfo
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,7 +20,7 @@ import javax.inject.Singleton
 @Singleton
 class StreamUrlCache @Inject constructor() {
 
-    private data class Entry(val info: ExtractedStreamInfo, val fetchedAt: Long)
+    private data class Entry(val info: ExtractedStreamInfo, val validUntil: Long)
 
     private val lock = Any()
     private val map = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
@@ -30,7 +31,7 @@ class StreamUrlCache @Inject constructor() {
 
     fun get(url: String): ExtractedStreamInfo? = synchronized(lock) {
         val entry = map[url] ?: return null
-        if (System.currentTimeMillis() - entry.fetchedAt > MAX_AGE_MS) {
+        if (System.currentTimeMillis() >= entry.validUntil) {
             map.remove(url)
             return null
         }
@@ -38,7 +39,18 @@ class StreamUrlCache @Inject constructor() {
     }
 
     fun put(url: String, info: ExtractedStreamInfo) = synchronized(lock) {
-        map[url] = Entry(info, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val expires = info.bestAudioStreamUrl.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()
+        val deadline = if (expires != null && expires in 0..Long.MAX_VALUE / 1000L) {
+            minOf(now + MAX_AGE_MS, expires * 1000L - EXPIRY_MARGIN_MS)
+        } else now + MAX_AGE_MS
+        if (deadline > now) map[url] = Entry(info, deadline) else map.remove(url)
+        Unit
+    }
+
+    /** A late error from an older queue entry must not evict a newer resolution. */
+    fun invalidate(url: String, failedAudioUrl: String) = synchronized(lock) {
+        if (map[url]?.info?.bestAudioStreamUrl == failedAudioUrl) map.remove(url)
     }
 
     fun containsFresh(url: String): Boolean = get(url) != null
@@ -46,6 +58,7 @@ class StreamUrlCache @Inject constructor() {
 
     companion object {
         const val MAX_ENTRIES = 60
+        private const val EXPIRY_MARGIN_MS = 60_000L
         /** 4h — comfortably inside YouTube's ~6h URL lifetime. */
         const val MAX_AGE_MS = 4L * 60 * 60 * 1000
     }

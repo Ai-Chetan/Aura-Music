@@ -3,6 +3,7 @@ package com.aura.music.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -15,11 +16,13 @@ import com.aura.music.data.db.SongDao
 import com.aura.music.data.db.QueueStateDao
 import com.aura.music.data.db.SavedTrackDao
 import com.aura.music.data.db.SongEntity
+import com.aura.music.data.network.NetworkGate
 import com.aura.music.data.recommendations.ListenStatsStore
 import com.aura.music.data.stream.StreamResolver
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +43,7 @@ class Media3PlaybackController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val audioVisualizer: AudioVisualizer,
     private val streamResolver: StreamResolver,
+    private val networkGate: NetworkGate,
     private val songDao: SongDao,
     private val queueStateDao: QueueStateDao,
     private val savedTrackDao: SavedTrackDao,
@@ -51,6 +55,9 @@ class Media3PlaybackController @Inject constructor(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var positionUpdateJob: Job? = null
+    private var recoveryJob: Job? = null
+    private var retriedId: Long? = null
+    private var recoveryError: String? = null
 
     private val _playbackState = MutableStateFlow(PlaybackUiState())
     override val playbackState: StateFlow<PlaybackUiState> = _playbackState.asStateFlow()
@@ -84,6 +91,9 @@ class Media3PlaybackController @Inject constructor(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // replaceMediaItem also emits a transition. Keep the one-attempt
+            // limit when replacing an item's URL without changing its ID.
+            if (mediaItem?.mediaId?.toLongOrNull() != retriedId) resetRecovery()
             recordTransitionStats(reason, mediaItem)
             updateState()
         }
@@ -93,7 +103,15 @@ class Media3PlaybackController @Inject constructor(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            val failure = describe(error)
+            recoveryError = null
+            Log.w("AuraPlayback", "${error.errorCodeName}: ${failure.message}")
+            controller?.let { recoverStream(it, error, failure, manual = false) }
             updateState()
+        }
+
+        override fun onPlayerErrorChanged(error: PlaybackException?) {
+            if (error == null) recoveryError = null
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -200,6 +218,75 @@ class Media3PlaybackController @Inject constructor(
         }
     }
 
+    private fun describe(error: PlaybackException) = playbackFailure(
+        error.errorCode, error.cause,
+        networkGate.snapshot().reason.takeIf { (controller?.currentMediaItem?.mediaId?.toLongOrNull() ?: 0) < 0 }
+    )
+
+    private fun resetRecovery() {
+        recoveryJob?.cancel()
+        recoveryJob = null
+        retriedId = null
+        recoveryError = null
+    }
+
+    /** Only retry the failed transient item, never rebuild the user's queue. */
+    private fun recoverStream(
+        player: MediaController,
+        error: PlaybackException,
+        failure: PlaybackFailure,
+        manual: Boolean
+    ): Boolean {
+        val mode = failure.recovery ?: return false
+        val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return false
+        val song = songCache[id] ?: return false
+        if (id >= 0 || song.sourceUrl.isBlank() || !song.localFilePath.startsWith("https://")) return false
+        if (recoveryJob?.isActive == true) return true
+        if (!manual && (retriedId == id || !player.playWhenReady)) {
+            streamResolver.invalidate(song.sourceUrl, song.localFilePath)
+            return false
+        }
+        if (!networkGate.isAllowedNow()) return false
+        retriedId = id
+        recoveryError = null
+        recoveryJob = scope.launch {
+            try {
+                val info = streamResolver.recover(
+                    song.sourceUrl, song.localFilePath, song.audioFormat, mode == Recovery.OTHER_CODEC
+                ) ?: return@launch
+                // A skip, new play request, or notification action can win the race.
+                if (player.currentMediaItem?.mediaId != id.toString() ||
+                    player.playerError?.timestampMs != error.timestampMs || !networkGate.isAllowedNow()
+                ) return@launch
+                val index = player.currentMediaItemIndex
+                val position = player.currentPosition.coerceAtLeast(0L)
+                val resume = manual || player.playWhenReady
+                val updated = song.copy(
+                    localFilePath = info.bestAudioStreamUrl,
+                    audioFormat = info.codec,
+                    bitrateKbps = info.bitrateKbps
+                )
+                songCache[id] = updated
+                cachedQueueIds = emptyList()
+                player.replaceMediaItem(index, updated.toMediaItem())
+                player.seekTo(index, position)
+                player.prepare()
+                if (resume) player.play()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AuraPlayback", "Stream recovery failed: ${e.javaClass.simpleName}")
+                recoveryError = playRequestError(e)
+            } finally {
+                if (isActive) {
+                    recoveryJob = null
+                    updateState()
+                }
+            }
+        }
+        return true
+    }
+
     private fun updateState() {
         val player = controller ?: return
 
@@ -253,9 +340,8 @@ class Media3PlaybackController @Inject constructor(
             else -> RepeatMode.OFF
         }
 
-        val playerError = player.playerError
-        val errorMessage = playerError?.let {
-            (it.message?.takeIf { m -> m.isNotBlank() } ?: it.toString()).take(200)
+        val errorMessage = player.playerError?.takeUnless { recoveryJob?.isActive == true }?.let {
+            recoveryError ?: describe(it).message
         }
 
         _playbackState.value = PlaybackUiState(
@@ -355,6 +441,7 @@ class Media3PlaybackController @Inject constructor(
 
     override fun playQueue(songs: List<SongEntity>, startIndex: Int) {
         if (songs.isEmpty()) return
+        resetRecovery()
         val safeIndex = startIndex.coerceIn(0, songs.size - 1)
         val player = controller
         if (player == null) {
@@ -410,6 +497,7 @@ class Media3PlaybackController @Inject constructor(
     override fun playAtIndex(index: Int) {
         val player = controller ?: return
         if (index !in 0 until player.mediaItemCount) return
+        resetRecovery()
         player.seekToDefaultPosition(index)
         player.prepare()
         player.playWhenReady = true
@@ -428,6 +516,12 @@ class Media3PlaybackController @Inject constructor(
         if (player.isPlaying) {
             player.pause()
         } else {
+            val error = player.playerError
+            if (error != null && recoverStream(player, error, describe(error), manual = true)) {
+                updateState()
+                return
+            }
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.play()
         }
     }
@@ -438,12 +532,16 @@ class Media3PlaybackController @Inject constructor(
     }
 
     override fun skipToNext() {
-        controller?.seekToNextMediaItem()
+        val player = controller ?: return
+        if (player.playerError != null && player.hasNextMediaItem()) playAtIndex(player.nextMediaItemIndex)
+        else player.seekToNextMediaItem()
         updateState()
     }
 
     override fun skipToPrevious() {
-        controller?.seekToPreviousMediaItem()
+        val player = controller ?: return
+        if (player.playerError != null && player.hasPreviousMediaItem()) playAtIndex(player.previousMediaItemIndex)
+        else player.seekToPreviousMediaItem()
         updateState()
     }
 

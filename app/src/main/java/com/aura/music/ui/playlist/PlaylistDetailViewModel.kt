@@ -19,6 +19,7 @@ import com.aura.music.domain.repository.displayEquivalentTo
 import com.aura.music.domain.repository.filterUnifiedTracks
 import com.aura.music.domain.repository.mergeUnifiedTracks
 import com.aura.music.playback.PlaybackController
+import com.aura.music.playback.playRequestError
 import com.aura.music.playback.UnifiedPlayback
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -277,7 +278,7 @@ class PlaylistDetailViewModel @Inject constructor(
                 unifiedPlayback.start(tracks, index)
                 onPlaying()
             } catch (e: Exception) {
-                _messages.emit("Couldn't play this right now. Try again.")
+                _messages.emit(playRequestError(e))
             } finally {
                 _resolvingUrl.value = null
             }

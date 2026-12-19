@@ -3,6 +3,7 @@ package com.aura.music.data.extraction
 import android.util.Log
 import com.aura.music.data.network.DynamicHttp
 import com.aura.music.data.network.NetworkGate
+import com.aura.music.domain.repository.AudioVariant
 import com.aura.music.domain.repository.ExtractionPurpose
 import com.aura.music.domain.repository.ExtractedPlaylist
 import com.aura.music.domain.repository.ExtractedStreamInfo
@@ -16,6 +17,7 @@ import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -54,19 +56,12 @@ class NewPipeExtractionRepository @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                Log.e("NewPipeRepo", "Stream info extraction failed", e)
-                // Surface the root cause (truncated) so failures are diagnosable
-                // from the phone screen instead of a generic message.
-                var root: Throwable? = e
-                while (root?.cause != null && root.cause !== root) root = root.cause
-                val detail = root?.message?.takeIf { it.isNotBlank() }?.take(140)
-                throw RuntimeException(
-                    buildString {
-                        append("Couldn't read that video (it may be private, age-restricted or region-locked)")
-                        if (detail != null) append(": $detail")
-                    },
-                    e
-                )
+                if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+                // Exception messages can include signed media URLs. Keep the cause for
+                // error classification, not for logging or display.
+                val root = generateSequence<Throwable>(e) { it.cause }.take(12).last()
+                Log.w("NewPipeRepo", "Stream extraction failed: ${root.javaClass.simpleName}")
+                throw RuntimeException("Couldn't read that video. It may be unavailable.", e)
             }
         }
 
@@ -318,7 +313,12 @@ class NewPipeExtractionRepository @Inject constructor(
         val service = ServiceList.YouTube
         val streamInfo = StreamInfo.getInfo(service, canonicalUrl)
 
-        val audioStreams = streamInfo.audioStreams
+        // The playback factory and the file downloader both need direct audio,
+        // not embedded manifests or segmented streams.
+        val audioStreams = streamInfo.audioStreams.filter {
+            it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                it.content.startsWith("https://", ignoreCase = true)
+        }
         require(audioStreams.isNotEmpty()) { "No audio streams found for this URL" }
 
         // Pick the best available audio: Opus (~160k) first, then AAC (~128k),
@@ -326,14 +326,11 @@ class NewPipeExtractionRepository @Inject constructor(
         val bestAudio = selectBestAudio(audioStreams)
             ?: throw IllegalStateException("Couldn't get the audio for this song")
 
-        val codec = when {
-            bestAudio.codec?.contains("opus", ignoreCase = true) == true -> "opus"
-            bestAudio.codec?.contains("mp4a", ignoreCase = true) == true ||
-                bestAudio.codec?.contains("aac", ignoreCase = true) == true -> "aac"
-            bestAudio.format?.name?.contains("opus", ignoreCase = true) == true -> "opus"
-            bestAudio.format?.name?.contains("m4a", ignoreCase = true) == true -> "aac"
-            else -> bestAudio.codec?.lowercase()?.take(12) ?: "unknown"
-        }
+        val codec = audioCodec(bestAudio)
+        val alternate = selectBestAudio(audioStreams.filter {
+            it.content != bestAudio.content && it.audioTrackId == bestAudio.audioTrackId &&
+                audioCodec(it) != codec
+        })
 
         // Highest-resolution thumbnail available.
         val thumbnail = try {
@@ -352,23 +349,29 @@ class NewPipeExtractionRepository @Inject constructor(
             thumbnailUrl = thumbnail,
             bestAudioStreamUrl = bestAudio.content,
             bitrateKbps = bestAudio.averageBitrate.takeIf { it > 0 } ?: 128,
-            codec = codec
+            codec = codec,
+            alternateAudio = alternate?.let {
+                AudioVariant(it.content, it.averageBitrate.takeIf { rate -> rate > 0 } ?: 128, audioCodec(it))
+            }
         )
     }
 
+    private fun audioCodec(stream: AudioStream): String = when {
+        stream.codec?.contains("opus", ignoreCase = true) == true -> "opus"
+        stream.codec?.contains("mp4a", ignoreCase = true) == true ||
+            stream.codec?.contains("aac", ignoreCase = true) == true -> "aac"
+        stream.format?.name?.contains("opus", ignoreCase = true) == true -> "opus"
+        stream.format?.name?.contains("m4a", ignoreCase = true) == true -> "aac"
+        else -> stream.codec?.lowercase()?.take(12) ?: "unknown"
+    }
+
     private fun selectBestAudio(streams: List<AudioStream>): AudioStream? {
-        if (streams.isEmpty()) return null
-        val opus = streams.filter {
-            it.codec?.contains("opus", ignoreCase = true) == true ||
-                it.format?.name?.contains("opus", ignoreCase = true) == true
-        }
-        if (opus.isNotEmpty()) return opus.maxByOrNull { it.averageBitrate }
-        val aac = streams.filter {
-            it.codec?.contains("mp4a", ignoreCase = true) == true ||
-                it.codec?.contains("aac", ignoreCase = true) == true ||
-                it.format?.name?.contains("m4a", ignoreCase = true) == true
-        }
-        if (aac.isNotEmpty()) return aac.maxByOrNull { it.averageBitrate }
-        return streams.maxByOrNull { it.averageBitrate }
+        return streams.maxWithOrNull(compareBy<AudioStream> {
+            when (audioCodec(it)) {
+                "opus" -> 2
+                "aac" -> 1
+                else -> 0
+            }
+        }.thenBy { it.averageBitrate })
     }
 }
